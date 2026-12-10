@@ -2,6 +2,8 @@
 
 A Wix CLI and Astro app that helps approved site members research, generate, edit, preview, and save **unpublished Wix Blog drafts**. The site experience uses React and TypeScript; Wix provides member authentication, AI access, Media Manager storage, and Blog draft persistence.
 
+Tutorial video: (https://youtu.be/4oeF9htDulM)
+
 ## What the app does
 
 1. A site member signs in through Wix.
