@@ -1,16 +1,16 @@
 import type { ArticleAppearance } from "../../../../../lib/article-document";
 
 const FONTS = ["Arial", "Georgia", "Inter", "Times New Roman", "Trebuchet MS", "Verdana"] as const;
-const CONTROL = "mt-1 min-h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3 text-sm text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-[var(--focus)]";
+const CONTROL = "mt-1 min-h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3 min-w-0 text-base text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-[var(--focus)]";
 
 type Props = {
   value: ArticleAppearance;
-  onChange: (next: ArticleAppearance) => void;
+  onChange: (next: Partial<ArticleAppearance>) => void;
 };
 
 export default function AppearancePanel({ value, onChange }: Props) {
   const update = <K extends keyof ArticleAppearance>(key: K, next: ArticleAppearance[K]) => {
-    onChange({ ...value, [key]: next });
+    onChange({ [key]: next });
   };
 
   return (

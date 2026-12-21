@@ -18,7 +18,7 @@ import {
 describe('development UI previews', () => {
   it('renders the standalone member access preview in its login state', () => {
     const markup = renderToStaticMarkup(createElement(DevMemberAccessPreview));
-    expect(markup).toContain('Intern sign-in');
+    expect(markup).toContain('Sign in required');
     expect(markup).toContain('Sign in with Wix (mock)');
     expect(markup).toContain('Permission denied');
   });
@@ -27,7 +27,7 @@ describe('development UI previews', () => {
     const markup = renderToStaticMarkup(createElement(BlogWorkflowPreview));
     expect(markup).toContain('Create a Wix Blog draft');
     expect(markup).toContain('Topic or working title');
-    expect(markup).toContain('Development mock mode');
+    expect(markup).toContain('EDITORIAL WORKSPACE');
   });
 
   it('renders the brief form as an independent editable preview', () => {
@@ -39,9 +39,9 @@ describe('development UI previews', () => {
 
   it('renders the article editor with sample content and metadata', () => {
     const markup = renderToStaticMarkup(createElement(ArticleReviewEditorPreview));
-    expect(markup).toContain('Review your story');
+    expect(markup).toContain('Editorial workspace');
     expect(markup).toContain('A Practical Guide to Better Sleep');
-    expect(markup).toContain('Search metadata');
+    expect(markup).toContain('Meta description');
     expect(markup).toContain('Create unpublished draft');
   });
 

@@ -102,6 +102,10 @@ type AccessQueryResponse = {
  * the protected site workflow.
  */
 export async function isMemberApproved(memberId: string): Promise<boolean> {
+  if (import.meta.env.DEV) {
+    return true;
+  }
+
   const elevatedQuery = auth.elevate(items.query);
   const result = await elevatedQuery(
     WORKFLOW_ACCESS_COLLECTION_ID,

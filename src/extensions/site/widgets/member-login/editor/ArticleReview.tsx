@@ -1,14 +1,14 @@
-import { useState, type FormEvent } from "react";
+import { useReducer, useState, type FormEvent } from "react";
 import { apiFetch } from "../../../../../lib/client/api";
-import type { ArticleDocument } from "../../../../../lib/article-document";
 import { articleBodyToDocumentWithMedia, articleDocumentToPlainText } from "../../../../../lib/article-document";
 import { uploadOriginalImage } from "../lib/article-media-upload";
+import { articleDocumentReducer, type ArticleDocumentAction } from "./article-document-reducer";
 import ArticleEditor from "./ArticleEditor";
 import ArticlePreview from "./ArticlePreview";
 import { EditorIcon } from "./EditorIcon";
 import type { MemberIdentity, ReviewData } from "../types";
 
-const CONTROL = "mt-1 min-h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3 text-sm text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-[var(--focus)]";
+const CONTROL = "mt-1 min-h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3 min-w-0 text-base text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-[var(--focus)]";
 const BUTTON = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3 text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-50";
 const PRIMARY = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-sm font-bold text-[var(--accent-text)] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50";
 type Props = {
@@ -57,12 +57,16 @@ async function readJson(response: Response): Promise<unknown> {
 
 export default function ArticleReview({ review, identity, reportStatus }: Props) {
   const [title, setTitle] = useState(review.article.title);
-  const [document, setDocument] = useState<ArticleDocument>(() => articleBodyToDocumentWithMedia(
-    generatedBody(review),
-    review.article.mediaPlacements ?? [],
-    review.mediaAssets,
-    createSubmissionId,
-  ));
+  const [document, dispatchDocument] = useReducer(
+    articleDocumentReducer,
+    review,
+    (initialReview) => articleBodyToDocumentWithMedia(
+      generatedBody(initialReview),
+      initialReview.article.mediaPlacements ?? [],
+      initialReview.mediaAssets,
+      createSubmissionId,
+    ),
+  );
   const [metaDescription, setMetaDescription] = useState(review.article.metaDescription);
   const [keywords, setKeywords] = useState(review.article.seoKeywords.join(", "));
   const [seoSlug, setSeoSlug] = useState(() => slugFromTitle(review.article.title));
@@ -74,8 +78,8 @@ export default function ArticleReview({ review, identity, reportStatus }: Props)
   const [mobilePanel, setMobilePanel] = useState<"editor" | "preview">("editor");
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
 
-  const handleDocumentChange = (next: ArticleDocument) => {
-    setDocument(next);
+  const handleDocumentAction = (action: ArticleDocumentAction) => {
+    dispatchDocument(action);
     setSaved(false);
     setSubmissionId(null);
   };
@@ -188,7 +192,7 @@ export default function ArticleReview({ review, identity, reportStatus }: Props)
         <div className={mobilePanel === "editor" ? "block min-w-0" : "hidden min-w-0 lg:block"}>
           <ArticleEditor
             value={document}
-            onChange={handleDocumentChange}
+            dispatch={handleDocumentAction}
             onUploadImage={uploadOriginalImage}
             reportStatus={reportStatus}
             disabled={saving}

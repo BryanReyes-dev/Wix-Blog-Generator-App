@@ -7,7 +7,7 @@ export const LIGHT_THEME_TOKENS =
   "[--page:#f3f6fb] [--surface:#ffffff] [--surface-raised:#f8faff] [--surface-soft:#eaf0f8] [--border:#d8e0ed] [--border-strong:#b4c1d5] [--text:#1b2433] [--text-muted:#506077] [--text-soft:#66758b] [--accent:#255fba] [--accent-strong:#1f61c5] [--accent-text:#ffffff] [--focus:rgb(37_95_186_/_18%)] [--danger-bg:#fff2f4] [--danger-border:#e7aab5] [--danger-text:#8e2537] [--success-bg:#effbf4] [--success-border:#a9d7bc] [--success-text:#16633e] [--chip-bg:#e5efff] [--chip-text:#244b82]";
 
 export const INPUT_CLASS =
-  "block w-full min-w-0 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3 py-3 text-sm leading-6 text-[var(--text)] placeholder:text-[var(--text-soft)] focus:border-[var(--accent-strong)] focus:outline-none focus:ring-2 focus:ring-[var(--focus)]";
+  "block w-full min-w-0 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3 py-3 text-base leading-6 text-[var(--text)] placeholder:text-[var(--text-soft)] focus:border-[var(--accent-strong)] focus:outline-none focus:ring-2 focus:ring-[var(--focus)]";
 export const TEXTAREA_CLASS = INPUT_CLASS + " min-h-24 resize-y";
 const BUTTON_BASE_CLASS =
   "inline-flex min-h-10 max-w-full items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold leading-5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--page)] disabled:cursor-not-allowed disabled:opacity-50";

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   MAX_IMAGE_BYTES,
   MAX_MEDIA_FILES,
@@ -13,19 +13,41 @@ import type { MediaReference, StatusKind } from "../types";
 
 type ReportStatus = (message: string, kind?: StatusKind) => void;
 
+function countFrames(references: MediaReference[]): number {
+  return references.reduce((total, reference) => total + reference.frames.length, 0);
+}
+
+function countEncodedChars(references: MediaReference[]): number {
+  return references.reduce(
+    (total, reference) => total + reference.frames.reduce((frameTotal, frame) => frameTotal + frame.dataUrl.length, 0),
+    0,
+  );
+}
+
 export function useVisualReferences(reportStatus: ReportStatus) {
   const [mediaReferences, setMediaReferences] = useState<MediaReference[]>([]);
   const [isPreparingMedia, setIsPreparingMedia] = useState(false);
+  const referencesRef = useRef<MediaReference[]>([]);
+  const preparingCountRef = useRef(0);
+
+  const commitReferences = (updater: (current: MediaReference[]) => MediaReference[]) => {
+    setMediaReferences((current) => {
+      const next = updater(current);
+      referencesRef.current = next;
+      return next;
+    });
+  };
 
   const addFiles = async (files: File[]) => {
     if (files.length === 0) return;
 
-    const nextReferences = [...mediaReferences];
+    preparingCountRef.current += 1;
     setIsPreparingMedia(true);
 
     try {
       for (const file of files) {
-        if (nextReferences.length >= MAX_MEDIA_FILES) {
+        const snapshot = referencesRef.current;
+        if (snapshot.length >= MAX_MEDIA_FILES) {
           reportStatus(
             "Attach up to " + MAX_MEDIA_FILES + " reference files. Remove a file before adding another.",
             "error",
@@ -51,11 +73,7 @@ export function useVisualReferences(reportStatus: ReportStatus) {
           continue;
         }
 
-        const existingFrameCount = nextReferences.reduce(
-          (total, reference) => total + reference.frames.length,
-          0,
-        );
-        const remainingFrames = MAX_VISUAL_FRAMES - existingFrameCount;
+        const remainingFrames = MAX_VISUAL_FRAMES - countFrames(snapshot);
         if (remainingFrames <= 0) {
           reportStatus(
             "You can attach up to " + MAX_VISUAL_FRAMES + " visual frames. Remove a reference to make room.",
@@ -69,15 +87,9 @@ export function useVisualReferences(reportStatus: ReportStatus) {
           const frames = kind === "image"
             ? [await imageReference(file)]
             : await videoReferenceFrames(file, remainingFrames);
-          const currentEncodedChars = nextReferences.reduce((total, reference) =>
-            total + reference.frames.reduce((frameTotal, frame) => frameTotal + frame.dataUrl.length, 0),
-          0);
-          const incomingEncodedChars = frames.reduce(
-            (total, frame) => total + frame.dataUrl.length,
-            0,
-          );
+          const incomingEncodedChars = frames.reduce((total, frame) => total + frame.dataUrl.length, 0);
 
-          if (currentEncodedChars + incomingEncodedChars > MAX_MEDIA_REFERENCE_CHARS) {
+          if (countEncodedChars(referencesRef.current) + incomingEncodedChars > MAX_MEDIA_REFERENCE_CHARS) {
             reportStatus("Reference images are too large together. Remove a file or use smaller files.", "error");
             continue;
           }
@@ -89,7 +101,7 @@ export function useVisualReferences(reportStatus: ReportStatus) {
               })()
             : undefined;
 
-          nextReferences.push({
+          const newReference: MediaReference = {
             id: makeId(),
             name: file.name.slice(0, 160),
             kind,
@@ -97,11 +109,27 @@ export function useVisualReferences(reportStatus: ReportStatus) {
             frames,
             originalBytes: file.size,
             ...(articleMedia ? { articleMedia } : {}),
-          });
-          setMediaReferences([...nextReferences]);
-          reportStatus(kind === "image"
-            ? "Attached " + file.name + ". The original image is ready to be embedded in the Wix Blog article."
-            : "Attached " + file.name + " as visual context. Video frames guide the AI but are not embedded as a video.", "success");
+          };
+
+          if (referencesRef.current.length >= MAX_MEDIA_FILES) {
+            reportStatus(
+              "Attach up to " + MAX_MEDIA_FILES + " reference files. Remove a file before adding another.",
+              "error",
+            );
+            break;
+          }
+
+          referencesRef.current = [...referencesRef.current, newReference];
+          commitReferences((current) =>
+            current.length >= MAX_MEDIA_FILES ? current : [...current, newReference],
+          );
+
+          reportStatus(
+            kind === "image"
+              ? "Attached " + file.name + ". The original image is ready to be embedded in the Wix Blog article."
+              : "Attached " + file.name + " as visual context. Video frames guide the AI but are not embedded as a video.",
+            "success",
+          );
         } catch (error) {
           reportStatus(
             error instanceof Error ? error.message : "Could not read " + file.name + ".",
@@ -110,18 +138,21 @@ export function useVisualReferences(reportStatus: ReportStatus) {
         }
       }
     } finally {
-      setIsPreparingMedia(false);
+      preparingCountRef.current = Math.max(0, preparingCountRef.current - 1);
+      if (preparingCountRef.current === 0) {
+        setIsPreparingMedia(false);
+      }
     }
   };
 
   const updateNote = (id: string, notes: string) => {
-    setMediaReferences((current) => current.map((reference) =>
-      reference.id === id ? { ...reference, notes } : reference,
-    ));
+    commitReferences((current) =>
+      current.map((reference) => (reference.id === id ? { ...reference, notes } : reference)),
+    );
   };
 
   const removeReference = (id: string) => {
-    setMediaReferences((current) => current.filter((reference) => reference.id !== id));
+    commitReferences((current) => current.filter((reference) => reference.id !== id));
   };
 
   return {

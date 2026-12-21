@@ -1,13 +1,7 @@
 import { useRef, type ChangeEvent, type FormEvent } from "react";
 import { MAX_MEDIA_FILES, MAX_RESEARCH_LINKS } from "../lib/constants";
-import {
-  INPUT_CLASS,
-  PANEL_CLASS,
-  PRIMARY_BUTTON_CLASS,
-  SOFT_BUTTON_CLASS,
-  TEXTAREA_CLASS,
-} from "../lib/styles";
 import type { MediaReference, ResearchLink, ResearchLinkCheck } from "../types";
+import { Button, Card, Input, Textarea } from "./ui";
 import FormField from "./FormField";
 import MediaReferenceCard from "./MediaReferenceCard";
 import ResearchLinkCard from "./ResearchLinkCard";
@@ -72,7 +66,7 @@ export default function ArticleBriefForm({
 
   return (
     <div className="grid w-full min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(230px,0.28fr)]">
-      <section className={PANEL_CLASS}>
+      <Card className="min-w-0">
         <SectionHeading
           title="Article brief"
           description="Your preferences are remembered for this Wix member account in this browser."
@@ -80,7 +74,7 @@ export default function ArticleBriefForm({
 
         <form onSubmit={onGenerate} className="grid min-w-0 gap-4">
           <FormField id="blog-topic" label="Topic or working title" required>
-            <input
+            <Input
               id="blog-topic"
               name="topic"
               type="text"
@@ -89,12 +83,11 @@ export default function ArticleBriefForm({
               placeholder="Topic or working title"
               value={topic}
               onChange={(event) => onTopicChange(event.target.value)}
-              className={INPUT_CLASS}
             />
           </FormField>
 
           <FormField id="blog-audience" label="Target audience" required>
-            <input
+            <Input
               id="blog-audience"
               name="audience"
               type="text"
@@ -103,12 +96,11 @@ export default function ArticleBriefForm({
               placeholder="Who should this article help?"
               value={audience}
               onChange={(event) => onAudienceChange(event.target.value)}
-              className={INPUT_CLASS}
             />
           </FormField>
 
           <FormField id="blog-tone" label="Writing tone" required>
-            <input
+            <Input
               id="blog-tone"
               name="tone"
               type="text"
@@ -117,12 +109,11 @@ export default function ArticleBriefForm({
               placeholder="For example: warm, practical, and confident"
               value={tone}
               onChange={(event) => onToneChange(event.target.value)}
-              className={INPUT_CLASS}
             />
           </FormField>
 
           <FormField id="blog-instructions" label="Main points or instructions" required>
-            <textarea
+            <Textarea
               id="blog-instructions"
               name="instructions"
               rows={5}
@@ -131,12 +122,11 @@ export default function ArticleBriefForm({
               placeholder="Include the points, examples, or instructions the article should cover."
               value={instructions}
               onChange={(event) => onInstructionsChange(event.target.value)}
-              className={TEXTAREA_CLASS}
             />
           </FormField>
 
           <FormField id="blog-keywords" label="Optional SEO keywords" hint="Up to five suggested keywords.">
-            <input
+            <Input
               id="blog-keywords"
               name="keywords"
               type="text"
@@ -144,14 +134,14 @@ export default function ArticleBriefForm({
               placeholder="Separate keywords with commas"
               value={keywords}
               onChange={(event) => onKeywordsChange(event.target.value)}
-              className={INPUT_CLASS}
             />
           </FormField>
 
           <div className="grid min-w-0 gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-[13px] font-semibold leading-5 text-[var(--text)]">Research links</span>
-              <button
+              <Button
+                variant="soft"
                 type="button"
                 aria-label="Add a research link"
                 title={researchLinks.length >= MAX_RESEARCH_LINKS
@@ -159,10 +149,9 @@ export default function ArticleBriefForm({
                   : "Add another research link"}
                 disabled={researchLinks.length >= MAX_RESEARCH_LINKS}
                 onClick={onAddResearchLink}
-                className={SOFT_BUTTON_CLASS}
               >
                 + Add link
-              </button>
+              </Button>
             </div>
             <small className="break-words text-xs leading-5 text-[var(--text-soft)]">
               Add up to five public web pages. You can tell the model what to focus on for each link.
@@ -188,15 +177,15 @@ export default function ArticleBriefForm({
           <div className="grid min-w-0 gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-[13px] font-semibold leading-5 text-[var(--text)]">Visual reference files</span>
-              <button
+              <Button
+                variant="soft"
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isPreparingMedia || mediaReferences.length >= MAX_MEDIA_FILES}
                 aria-label="Add image or video reference files"
-                className={SOFT_BUTTON_CLASS}
               >
                 {isPreparingMedia ? "Preparing…" : "+ Add files"}
-              </button>
+              </Button>
             </div>
             <small className="break-words text-xs leading-5 text-[var(--text-soft)]">
               PNG, JPG/JPEG, WebP, GIF, MP4, MOV, or WebM. Images are resized for AI analysis; videos contribute up to three sampled frames each. Video audio is not analyzed. Reference files are not automatically embedded in the saved blog post.
@@ -227,17 +216,13 @@ export default function ArticleBriefForm({
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={isGenerating || isPreparingMedia}
-            className={PRIMARY_BUTTON_CLASS + " w-fit"}
-          >
+          <Button variant="primary" type="submit" disabled={isGenerating || isPreparingMedia} className="w-full sm:w-fit">
             {isGenerating ? "Generating…" : "Generate article"}
-          </button>
+          </Button>
         </form>
-      </section>
+      </Card>
 
-      <aside className={PANEL_CLASS}>
+      <Card className="min-w-0">
         <SectionHeading title="Workflow tips" />
         <ul className="m-0 grid list-disc gap-3 pl-5 text-[13px] leading-6 text-[var(--text-muted)]">
           <li>Add a short focus note to a link when you want one specific fact or angle emphasized.</li>
@@ -245,7 +230,7 @@ export default function ArticleBriefForm({
           <li>Your selected files stay in memory for this session; text settings are saved per member.</li>
           <li>Generation does not create a post. You decide when to save an unpublished draft.</li>
         </ul>
-      </aside>
+      </Card>
     </div>
   );
 }

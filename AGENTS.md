@@ -13,8 +13,8 @@ Read these project documents in order:
 1. [Agent instructions and documentation map](agents-files/AGENTS.md)
 2. [Current implementation context](agents-files/CONTEXT.md)
 3. [Architecture and security boundaries](agents-files/ARCHITECTURE.md)
-4. [AI-assisted development workflow](agents-files/AI-WORKFLOW.md)
-5. The focused [authentication sign-off](agents-files/ADMIN-AUTH-FLOW.md) or [Wix permissions guide](agents-files/WIX-PERMISSIONS.md) when the work touches those areas.
+4. [AI-assisted development workflow](agents-files/AI-WORKFLOW.md) — removed from the working tree; skip unless restored.
+5. The focused [authentication sign-off](agents-files/ADMIN-AUTH-FLOW.md) or [Wix permissions guide](agents-files/WIX-PERMISSIONS.md) when the work touches those areas — both removed from the working tree; skip unless restored.
 
 Inspect the actual branch, working tree, source, package scripts, tests, and installed Wix SDK references before editing. Keep client components focused on UI and React state; keep Wix API calls, authorization, validation, and sensitive operations in the server layer.
 
@@ -22,4 +22,4 @@ Work in small, testable slices. Preserve unrelated local changes. Verify SDK con
 
 Do not expose secrets, tokens, private article data, or raw uploaded files. Do not commit, push, merge, release, or switch branches unless the user explicitly asks.
 
-The human-facing project overview and local setup are in [README.md](README.md). The documentation index is [agents-files/README.md](agents-files/README.md).
+The human-facing project overview and local setup (`README.md`) and the documentation index (`agents-files/README.md`) are removed from the working tree; skip unless restored.

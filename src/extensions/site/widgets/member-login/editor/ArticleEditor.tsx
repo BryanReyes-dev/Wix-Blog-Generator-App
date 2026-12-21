@@ -1,12 +1,13 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import type { ArticleBlock, ArticleDocument, ArticleMedia, ImageBlock } from "../../../../../lib/article-document";
+import type { ArticleDocumentAction } from "./article-document-reducer";
 import AppearancePanel from "./AppearancePanel";
 import EditorBlock from "./EditorBlock";
 import { EditorIcon } from "./EditorIcon";
 
 type Props = {
   value: ArticleDocument;
-  onChange: (document: ArticleDocument) => void;
+  dispatch: (action: ArticleDocumentAction) => void;
   onUploadImage: (file: File) => Promise<ArticleMedia>;
   reportStatus: (message: string, kind?: "info" | "error" | "success") => void;
   disabled?: boolean;
@@ -31,36 +32,25 @@ function emptyBlock(type: Exclude<NewBlockType, "image">): ArticleBlock {
   }
 }
 
-export default function ArticleEditor({ value, onChange, onUploadImage, reportStatus, disabled = false }: Props) {
+export default function ArticleEditor({ value, dispatch, onUploadImage, reportStatus, disabled = false }: Props) {
   const [newBlockType, setNewBlockType] = useState<NewBlockType>("paragraph");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
-  const latestDocumentRef = useRef(value);
-  latestDocumentRef.current = value;
 
-  const updateBlock = (blockId: string, next: ArticleBlock) => {
-    onChange({ ...value, blocks: value.blocks.map((block) => block.id === blockId ? next : block) });
+  const updateBlock = (index: number, next: ArticleBlock) => {
+    dispatch({ type: "update_block", index, block: next });
   };
 
-  const removeBlock = (blockId: string) => {
-    if (value.blocks.length === 1) {
+  const removeBlock = (index: number) => {
+    if (value.blocks.length <= 1) {
       reportStatus("Keep at least one content block in the article.", "error");
       return;
     }
-    onChange({ ...value, blocks: value.blocks.filter((block) => block.id !== blockId) });
+    dispatch({ type: "remove_block", index });
   };
 
-  const moveBlock = (blockId: string, direction: -1 | 1) => {
-    const blocks = [...value.blocks];
-    const index = blocks.findIndex((block) => block.id === blockId);
-    const nextIndex = index + direction;
-    if (index < 0 || nextIndex < 0 || nextIndex >= blocks.length) return;
-    const current = blocks[index];
-    const next = blocks[nextIndex];
-    if (!current || !next) return;
-    blocks[index] = next;
-    blocks[nextIndex] = current;
-    onChange({ ...value, blocks });
+  const moveBlock = (index: number, direction: -1 | 1) => {
+    dispatch({ type: "move_block", from: index, to: index + direction });
   };
 
   const addBlock = () => {
@@ -68,7 +58,7 @@ export default function ArticleEditor({ value, onChange, onUploadImage, reportSt
       fileInputRef.current?.click();
       return;
     }
-    onChange({ ...value, blocks: [...value.blocks, emptyBlock(newBlockType)] });
+    dispatch({ type: "add_block", block: emptyBlock(newBlockType) });
     setNewBlockType("paragraph");
   };
 
@@ -93,8 +83,7 @@ export default function ArticleEditor({ value, onChange, onUploadImage, reportSt
         borderColor: "#D0D5DD",
         borderRadius: 0,
       };
-      const latestDocument = latestDocumentRef.current;
-      onChange({ ...latestDocument, blocks: [...latestDocument.blocks, imageBlock] });
+      dispatch({ type: "add_block", block: imageBlock });
       reportStatus("Image uploaded and ready. It has been added to the article.", "success");
     } catch (error) {
       reportStatus(error instanceof Error ? error.message : "The image could not be uploaded.", "error");
@@ -105,7 +94,7 @@ export default function ArticleEditor({ value, onChange, onUploadImage, reportSt
 
   return (
     <div className="grid min-w-0 gap-4">
-      <AppearancePanel value={value.appearance} onChange={(appearance) => onChange({ ...value, appearance })}/>
+      <AppearancePanel value={value.appearance} onChange={(appearance) => dispatch({ type: "update_appearance", appearance })}/>
       <div className="flex min-w-0 flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h3 className="m-0 text-base font-bold text-[var(--text)]">Article structure</h3>
@@ -113,7 +102,7 @@ export default function ArticleEditor({ value, onChange, onUploadImage, reportSt
         </div>
         <div className="flex min-w-0 gap-2">
           <label className="sr-only" htmlFor="article-add-block">Block type to add</label>
-          <select id="article-add-block" className="min-h-10 min-w-0 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-raised)] px-2 text-sm text-[var(--text)] sm:flex-none" value={newBlockType} onChange={(event) => setNewBlockType(event.target.value as NewBlockType)} disabled={disabled || uploadingImage}>
+          <select id="article-add-block" className="min-h-10 min-w-0 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-raised)] px-2 text-base text-[var(--text)] sm:flex-none" value={newBlockType} onChange={(event) => setNewBlockType(event.target.value as NewBlockType)} disabled={disabled || uploadingImage}>
             <option value="paragraph">Paragraph</option><option value="heading">Heading</option><option value="list">Bullet list</option><option value="quote">Quote</option><option value="divider">Divider</option><option value="image">Image / GIF</option>
           </select>
           <button type="button" onClick={addBlock} disabled={disabled || uploadingImage} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-[var(--accent-text)] disabled:opacity-50">
@@ -129,9 +118,9 @@ export default function ArticleEditor({ value, onChange, onUploadImage, reportSt
             block={block}
             index={index}
             total={value.blocks.length}
-            onChange={(next) => updateBlock(block.id, next)}
-            onMove={(direction) => moveBlock(block.id, direction)}
-            onRemove={() => removeBlock(block.id)}
+            onChange={(next) => updateBlock(index, next)}
+            onMove={(direction) => moveBlock(index, direction)}
+            onRemove={() => removeBlock(index)}
           />
         ))}
       </div>
