@@ -1,9 +1,63 @@
-import { useState } from 'react';
-import { BlogWorkflow } from '../blog/BlogWorkflow';
-import { ActionButton } from '../ui/ActionButton';
-import { StatusPanel } from '../ui/StatusPanel';
+import { useState, type ReactNode } from 'react';
+import BlogWorkflow from '../../extensions/site/widgets/member-login/blog-workflow';
 
 type PreviewScreen = 'login' | 'workflow' | 'permission-denied' | 'unavailable';
+
+function ActionButton({
+  variant = 'primary',
+  onClick,
+  children,
+}: {
+  variant?: 'primary' | 'secondary';
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  const isPrimary = variant === 'primary';
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        padding: '8px 16px',
+        borderRadius: 8,
+        border: isPrimary ? '1px solid #172033' : '1px solid #cbd5e1',
+        backgroundColor: isPrimary ? '#172033' : '#f8fafc',
+        color: isPrimary ? '#ffffff' : '#172033',
+        cursor: 'pointer',
+        fontWeight: 600,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function StatusPanel({
+  title,
+  description,
+  children,
+}: {
+  title?: string;
+  description?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <section
+      style={{
+        border: '1px solid #e2e8f0',
+        borderRadius: 12,
+        padding: 20,
+        display: 'grid',
+        gap: 12,
+        backgroundColor: '#ffffff',
+      }}
+    >
+      {title ? <h2 style={{ margin: 0, fontSize: 18, color: '#172033' }}>{title}</h2> : null}
+      {description ? <p style={{ margin: 0, color: '#475569', lineHeight: 1.6 }}>{description}</p> : null}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{children}</div>
+    </section>
+  );
+}
 
 export default function DevMemberAccessPreview() {
   const [screen, setScreen] = useState<PreviewScreen>('login');
@@ -23,7 +77,7 @@ export default function DevMemberAccessPreview() {
         <p style={{ margin: 0, color: '#526078', fontSize: 13, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
           Development UI preview
         </p>
-        <h1 style={{ margin: 0, color: '#172033', fontSize: 26 }}>Member access flow</h1>
+        <h1 style={{ margin: 0, color: '#172033', fontSize: 20 }}>Member access flow</h1>
         <p style={{ margin: 0, color: '#5c6472', lineHeight: 1.6 }}>
           Switch between the member states without signing in to Wix. The workflow uses mock generation and mock draft saving.
         </p>
@@ -38,8 +92,8 @@ export default function DevMemberAccessPreview() {
 
       {screen === 'login' ? (
         <StatusPanel
-          title="Intern sign-in"
-          message="You are not signed in. Use the mock sign-in button to simulate an approved Wix member."
+          title="Sign in required"
+          description="Sign in with your Wix member account to access the blog generator."
         >
           <ActionButton onClick={openWorkflow}>Sign in with Wix (mock)</ActionButton>
           <ActionButton variant="secondary" onClick={openDenied}>Preview denied member</ActionButton>
@@ -48,14 +102,13 @@ export default function DevMemberAccessPreview() {
       ) : null}
 
       {screen === 'workflow' ? (
-        <BlogWorkflow mode="mock" onSignOut={handleMockSignOut} />
+        <BlogWorkflow identity={{ memberId: 'dev-member', displayName: 'Dev Preview Member' }} signOut={handleMockSignOut} />
       ) : null}
 
       {screen === 'permission-denied' ? (
         <StatusPanel
           title="Permission denied"
-          message="This simulated member is signed in, but the site team has not approved the account for the blog-generation workflow."
-          tone="error"
+          description="This member account does not have permission to access the blog generator."
         >
           <ActionButton onClick={openLogin}>Sign out</ActionButton>
           <ActionButton variant="secondary" onClick={openWorkflow}>Preview approved workflow</ActionButton>
@@ -64,9 +117,8 @@ export default function DevMemberAccessPreview() {
 
       {screen === 'unavailable' ? (
         <StatusPanel
-          title="Unable to verify access"
-          message="This simulates a failed member-session or approval lookup. Access remains blocked until verification succeeds."
-          tone="error"
+          title="Access unavailable"
+          description="Unable to verify member access right now. Please try again shortly."
         >
           <ActionButton variant="secondary" onClick={openLogin}>Retry / return to login</ActionButton>
           <ActionButton onClick={openWorkflow}>Simulate verified approval</ActionButton>

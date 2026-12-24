@@ -60,8 +60,12 @@ export const POST: APIRoute = async ({ request }) => {
       userNotes: researchLinks[index]?.notes || undefined,
     }));
     const environment = import.meta.env as ServerEnvironment;
+    const model =
+      environment.WIX_AI_MODEL?.trim() ||
+      process.env.WIX_AI_MODEL?.trim() ||
+      'gpt-4.1-mini';
     const generated = await generateBlogArticle(brief, {
-      model: environment.WIX_AI_MODEL?.trim() || 'gpt-5-mini',
+      model,
       researchSources,
       mediaReferences,
       design,

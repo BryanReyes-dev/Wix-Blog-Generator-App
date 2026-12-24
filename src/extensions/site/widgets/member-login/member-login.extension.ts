@@ -16,7 +16,7 @@ export default extensions.customElement({
   // Preserve the registered tag so existing Wix Editor placements remain connected.
   tagName: "member-login-test",
   element: "./extensions/site/widgets/member-login/member-login.tsx",
-  settings: "./components/member/MemberLoginSettingsPanel.tsx",
+  settings: "extensions/site/widgets/member-login/components/MemberLoginSettingsPanel.tsx",
   presets: [
     {
       id: "4a7e3f12-9c6b-4d81-a250-8e3b6f9c1d74",

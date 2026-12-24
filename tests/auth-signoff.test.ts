@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { members } from "@wix/members";
@@ -65,6 +65,10 @@ function adminMembersContext() {
 
 describe("server-side authentication and authorization", () => {
   beforeEach(() => {
+    // Server-side authorization paths must run out of dev mode so the
+    // import.meta.env.DEV short-circuit in isMemberApproved() does not
+    // bypass the WorkflowAccess allowlist under vitest.
+    import.meta.env.DEV = false;
     vi.clearAllMocks();
     vi.mocked(auth.getTokenInfo).mockReset();
     vi.mocked(auth.elevate).mockReset();
@@ -74,6 +78,10 @@ describe("server-side authentication and authorization", () => {
     vi.mocked(items.remove).mockReset();
     vi.mocked(members.listMembers).mockReset();
     vi.mocked(members.queryMembers).mockReset();
+  });
+
+  afterEach(() => {
+    import.meta.env.DEV = true;
   });
 
   describe("identity guards", () => {
@@ -181,6 +189,15 @@ describe("server-side authentication and authorization", () => {
         status: 503,
         message: expect.stringContaining("could not be verified"),
       });
+    });
+
+    it("short-circuits to approved in DEV without querying WorkflowAccess", async () => {
+      import.meta.env.DEV = true;
+
+      await expect(isMemberApproved("any-member")).resolves.toBe(true);
+      expect(items.query).not.toHaveBeenCalled();
+
+      import.meta.env.DEV = false;
     });
   });
 

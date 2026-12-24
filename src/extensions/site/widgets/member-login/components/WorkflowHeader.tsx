@@ -29,11 +29,11 @@ export default function WorkflowHeader({ theme, onToggleTheme, onSignOut, onSign
   return (
     <header className="flex min-w-0 flex-col justify-between gap-4 sm:flex-row sm:items-start sm:gap-6">
       <div className="min-w-0">
-        <p className="mb-2 mt-0 text-[11px] font-extrabold tracking-[0.13em] text-[var(--accent)]">EDITORIAL WORKSPACE</p>
+        <p className="mb-2 mt-0 text-base font-extrabold tracking-[0.13em] text-[var(--accent)]">EDITORIAL WORKSPACE</p>
         <h2 className="m-0 text-2xl font-bold leading-tight tracking-tight text-[var(--text)] sm:text-3xl">
           Create a Wix Blog draft
         </h2>
-        <p className="mb-0 mt-2 max-w-4xl break-words text-sm leading-6 text-[var(--text-muted)]">
+        <p className="mb-0 mt-2 max-w-4xl break-words text-base leading-6 text-[var(--text-muted)]">
           Build your brief, add research and visual references, then edit and preview before saving an unpublished draft.
         </p>
       </div>

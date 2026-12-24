@@ -13,11 +13,11 @@ Wix owns member authentication, app permissions, managed AI access, Media Manage
 - Wix custom-element registration is in `src/extensions.ts` and `src/extensions/site/widgets/member-login/`. The display name/tag are **Member Login** / `member-login`; the extension and preset IDs are retained.
 - The widget entry point `member-login.tsx` handles Wix member login, route selection, identity/approval checks, and mounting the React workflow.
 - `blog-workflow.tsx` composes the brief form, status, header, review experience, and workflow hooks.
-- `components/` contains the reusable brief form, research/media cards, header, status banner, access panel, field wrapper, and section heading.
-- `editor/` contains article review, block editor, block controls, appearance controls, preview, and editor icons.
-- `hooks/useArticlePreferences.ts` manages per-member browser preferences and research-link state.
-- `hooks/useVisualReferences.ts` manages generation-page reference files and processing state.
-- `lib/` contains widget constants/styles, ID generation, preference storage, the authenticated API client, and browser-side image/video frame extraction.
+- `components/` contains the reusable brief form, research/media cards, header, status banner, access panel, field wrapper, and section heading. `components/ui/` holds the shadcn/ui foundation (`Button`, `Card`, `Input`, `Textarea`) used by `ArticleBriefForm`, `ResearchLinkCard`, `MediaReferenceCard`, and `EditorBlock` with responsive breakpoints spanning 300px–1280px.
+- `editor/` contains article review, block editor, block controls, appearance controls, preview, and editor icons. `EditorBlock` renders each block inside the `Card` primitive.
+- `hooks/useArticlePreferences.ts` manages per-member browser preferences and research-link state (streamlined around a single state reference and `serializePreferences`).
+- `hooks/useVisualReferences.ts` manages generation-page reference files and processing state (streamlined around `referencesRef`, `preparingCountRef`, and `commitReferences`).
+- `lib/` contains widget constants/styles, ID generation, preference storage, the authenticated API client, `cn`, and browser-side image/video frame extraction.
 - `src/lib/article-document.ts` defines and validates the shared structured article document, serializes it, and converts it to Wix Ricos nodes.
 - Protected generation and draft endpoints are under `src/pages/api/workflow/`; media upload/status endpoints are nested under `media/`.
 - Server-side authorization, Wix AI generation, research retrieval, media verification, and draft logic live under `src/lib/server/`.
