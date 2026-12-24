@@ -3,18 +3,18 @@ import { appInstances } from '@wix/app-management';
 import { auth } from '@wix/essentials';
 import {
   ApiError,
-} from '../../../lib/server/authorization-core';
+} from '../../lib/server/authorization-core';
 import {
   handleApiError,
   jsonResponse,
   requireWorkflowAdministrator,
-} from '../../../lib/server/access-control';
+} from '../../lib/server/access-control';
 
 import {
   isWixBlogInstalled,
   WIX_BLOG_APP_ID,
   WIX_BLOG_APP_SLUG,
-} from '../../../lib/server/wix-blog-installation';
+} from '../../lib/server/wix-blog-installation';
 
 export const GET: APIRoute = async () => {
   try {

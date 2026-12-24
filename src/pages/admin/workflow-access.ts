@@ -7,7 +7,7 @@ import {
   jsonResponse,
   requireWorkflowAdministrator,
   WORKFLOW_ACCESS_COLLECTION_ID,
-} from '../../../lib/server/access-control';
+} from '../../lib/server/access-control';
 
 export const POST: APIRoute = async ({ request }) => {
   try {

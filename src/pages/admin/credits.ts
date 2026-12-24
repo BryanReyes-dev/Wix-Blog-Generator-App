@@ -4,7 +4,7 @@ import {
   handleApiError,
   jsonResponse,
   requireWorkflowAdministrator,
-} from '../../../lib/server/access-control';
+} from '../../lib/server/access-control';
 
 export const GET: APIRoute = async () => {
   try {

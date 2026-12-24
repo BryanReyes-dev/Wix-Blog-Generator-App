@@ -5,7 +5,7 @@ import {
   handleApiError,
   jsonResponse,
   requireWorkflowAdministrator,
-} from '../../../lib/server/access-control';
+} from '../../lib/server/access-control';
 
 type WixMember = {
   _id?: string;
