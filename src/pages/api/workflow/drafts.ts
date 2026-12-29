@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { appInstances } from '@wix/app-management';
 import { draftPosts } from '@wix/blog';
+import { createWixDraftPayload } from '../../../lib/wix-draft-payload';
 import { files } from '@wix/media';
 import { auth } from '@wix/essentials';
 import { handleApiError, jsonResponse, requireApprovedSiteMember } from '../../../lib/server/access-control';
@@ -286,32 +287,15 @@ export const POST: APIRoute = async ({ request }) => {
 
         try {
           created = await createDraftPost(
-            {
+            createWixDraftPayload({
               title: submission.title,
               memberId: member.memberId,
-              excerpt: submission.metaDescription,
-              ...(submission.seoSlug ? { seoSlug: submission.seoSlug } : {}),
+              metaDescription: submission.metaDescription,
+              seoSlug: submission.seoSlug,
               featured: submission.featured,
               hashtags: submission.hashtags,
-              richContent,
-              seoData: {
-                settings: {
-                  keywords: submission.seoKeywords.map((term, index) => ({
-                    term,
-                    isMain: index === 0,
-                  })),
-                },
-                tags: [
-                  {
-                    type: 'meta',
-                    props: {
-                      name: 'description',
-                      content: submission.metaDescription,
-                    },
-                  },
-                ],
-              },
-            },
+              seoKeywords: submission.seoKeywords,
+            }, richContent),
             { publish: false },
           );
         } catch (error) {

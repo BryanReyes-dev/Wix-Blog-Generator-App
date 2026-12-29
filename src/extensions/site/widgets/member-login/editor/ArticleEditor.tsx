@@ -4,6 +4,8 @@ import type { ArticleDocumentAction } from "./article-document-reducer";
 import AppearancePanel from "./AppearancePanel";
 import EditorBlock from "./EditorBlock";
 import { EditorIcon } from "./EditorIcon";
+import type { ExtendedType } from "../../../../../lib/ricos-extended";
+import { newExtendedBlock } from "./ExtendedBlockFields";
 
 type Props = {
   value: ArticleDocument;
@@ -13,7 +15,7 @@ type Props = {
   disabled?: boolean;
 };
 
-type NewBlockType = "heading" | "paragraph" | "list" | "quote" | "divider" | "image";
+type NewBlockType = "heading" | "paragraph" | "list" | "quote" | "divider" | "image" | ExtendedType | "ordered";
 
 function createId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
@@ -21,7 +23,7 @@ function createId(): string {
 }
 
 function emptyBlock(type: Exclude<NewBlockType, "image">): ArticleBlock {
-  const style = { backgroundColor: "", paddingTop: 0, paddingBottom: 0, fontFamily: "", fontSize: 0, color: "", textAlignment: "INHERIT" as const, lineHeight: 0 };
+  const style = { backgroundColor: "", paddingTop: 0, paddingBottom: 0, fontFamily: "", fontSize: 0, color: "", textAlignment: "INHERIT" as const };
   const id = createId();
   switch (type) {
     case "heading": return { id, type, level: 2, text: "New section", style };
@@ -29,6 +31,8 @@ function emptyBlock(type: Exclude<NewBlockType, "image">): ArticleBlock {
     case "list": return { id, type, items: ["First item", "Second item"], style };
     case "quote": return { id, type, text: "", style };
     case "divider": return { id, type, style };
+    case "ordered": return { id, type: "list", ordered: true, items: ["First item", "Second item"], style };
+    default: return newExtendedBlock(type, id);
   }
 }
 
@@ -79,9 +83,6 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
         alignment: "CENTER",
         width: "CONTENT",
         textWrap: false,
-        borderWidth: 0,
-        borderColor: "#D0D5DD",
-        borderRadius: 0,
       };
       dispatch({ type: "add_block", block: imageBlock });
       reportStatus("Image uploaded and ready. It has been added to the article.", "success");
@@ -104,6 +105,8 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
           <label className="sr-only" htmlFor="article-add-block">Block type to add</label>
           <select id="article-add-block" className="min-h-10 min-w-0 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-raised)] px-2 text-base text-[var(--text)] sm:flex-none" value={newBlockType} onChange={(event) => setNewBlockType(event.target.value as NewBlockType)} disabled={disabled || uploadingImage}>
             <option value="paragraph">Paragraph</option><option value="heading">Heading</option><option value="list">Bullet list</option><option value="quote">Quote</option><option value="divider">Divider</option><option value="image">Image / GIF</option>
+            <option value="ordered">Numbered list</option><option value="spacer">Paragraph spacer</option><option value="button">Button</option><option value="faq">Expandable FAQ</option>
+            <option value="video">Video</option><option value="audio">Audio</option><option value="gallery">Gallery</option><option value="table">Table</option><option value="html">HTML embed</option>
           </select>
           <button type="button" onClick={addBlock} disabled={disabled || uploadingImage} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-[var(--accent-text)] disabled:opacity-50">
             <EditorIcon name="plus" size={16}/><span>{uploadingImage ? "Uploading…" : "Add block"}</span>
@@ -125,7 +128,7 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
         ))}
       </div>
       <p className="m-0 text-xs leading-5 text-[var(--text-soft)]">
-        Uploaded images and GIFs are retained in their original format. Image width, alignment, text wrapping, caption, alternative text, and border settings are stored with the Wix rich-content document.
+        Uploaded images and GIFs retain their original format. Media blocks use Wix Media IDs. Use paragraph spacers for vertical spacing.
       </p>
     </div>
   );

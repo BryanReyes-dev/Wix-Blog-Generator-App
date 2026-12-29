@@ -1,6 +1,7 @@
 import { useReducer, useState, type FormEvent } from "react";
 import { apiFetch } from "../../../../../lib/client/api";
-import { articleBodyToDocumentWithMedia, articleDocumentToPlainText } from "../../../../../lib/article-document";
+import { articleBodyToDocumentWithMedia, articleDocumentToPlainText, articleDocumentToRichContent } from "../../../../../lib/article-document";
+import { createWixDraftPayload } from "../../../../../lib/wix-draft-payload";
 import { uploadOriginalImage } from "../lib/article-media-upload";
 import { articleDocumentReducer, type ArticleDocumentAction } from "./article-document-reducer";
 import ArticleEditor from "./ArticleEditor";
@@ -89,6 +90,33 @@ export default function ArticleReview({ review, identity, reportStatus }: Props)
     setSeoSlug(slugFromTitle(next));
     setSaved(false);
     setSubmissionId(null);
+  };
+
+  const downloadDraftJson = () => {
+    try {
+      const richContent = articleDocumentToRichContent(document, review.sources);
+      const payload = createWixDraftPayload({
+        title: title.trim(),
+        memberId: identity.memberId,
+        metaDescription: metaDescription.trim(),
+        seoSlug: seoSlug.trim().toLowerCase(),
+        seoKeywords: keywords.split(",").map((term) => term.trim()).filter(Boolean),
+        hashtags: Array.from(new Set(hashtags.split(",").map((tag) => tag.trim().replace(/^#/, "")).filter(Boolean))),
+        featured,
+      }, richContent);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = window.document.createElement("a");
+      link.href = url;
+      link.download = "wix-blog-draft.json";
+      window.document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      reportStatus("Draft JSON downloaded. It includes your Wix member ID and article content.", "success");
+    } catch (error) {
+      reportStatus(error instanceof Error ? error.message : "Could not export the draft JSON.", "error");
+    }
   };
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
@@ -244,6 +272,7 @@ export default function ArticleReview({ review, identity, reportStatus }: Props)
         </label>
         <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="m-0 text-xs leading-5 text-[var(--text-soft)]">Saving creates an unpublished draft only. Publication remains a separate Wix action.</p>
+          <button type="button" className={BUTTON} onClick={downloadDraftJson}>Download draft JSON</button>
           <button type="submit" className={PRIMARY} disabled={saving || saved}>
             <EditorIcon name="save" size={17}/>{saving ? "Saving draft…" : saved ? "Draft saved" : "Create unpublished draft"}
           </button>

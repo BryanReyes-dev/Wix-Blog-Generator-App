@@ -54,16 +54,8 @@ export default function AppearancePanel({ value, onChange }: Props) {
             <option value="LEFT">Left</option><option value="CENTER">Center</option><option value="RIGHT">Right</option><option value="JUSTIFY">Justify</option>
           </select>
         </label>
-        <label className="text-xs font-semibold text-[var(--text-muted)]">
-          Line spacing · {value.lineHeight.toFixed(2)}
-          <input className="mt-3 w-full accent-[var(--accent)]" type="range" min="1.1" max="2.4" step="0.05" value={value.lineHeight} onChange={(event) => update("lineHeight", Number(event.target.value))}/>
-        </label>
-        <label className="flex items-center justify-between gap-3 text-xs font-semibold text-[var(--text-muted)]">
-          Preview canvas color
-          <input aria-label="Preview canvas color" type="color" className="h-9 w-12 cursor-pointer rounded border border-[var(--border)] bg-transparent" value={value.canvasColor} onChange={(event) => update("canvasColor", event.target.value)}/>
-        </label>
         <p className="m-0 text-xs leading-5 text-[var(--text-soft)] sm:col-span-2 xl:col-span-3">
-          Typography, text color, alignment, and line spacing are stored in the article. The canvas color changes this editor preview only; the website's global background and Blog theme remain controlled by Wix.
+          Typography, text color, and alignment are included in the article. The Wix Blog theme controls the final layout.
         </p>
       </div>
     </details>

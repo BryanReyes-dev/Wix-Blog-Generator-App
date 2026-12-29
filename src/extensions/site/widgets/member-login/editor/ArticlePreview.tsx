@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { ArticleBlock, ArticleDocument } from "../../../../../lib/article-document";
+import { isExtendedBlock, type ExtendedBlock } from "../../../../../lib/ricos-extended";
 
 type Props = {
   document: ArticleDocument;
@@ -11,7 +12,7 @@ type Props = {
 
 function InlineText({ value, sources }: { value: string; sources: Props["sources"] }): ReactNode[] {
   const sourceMap = new Map(sources.map((source) => [source.id, source] as const));
-  const pattern = /\[(S\d+)\]|https?:\/\/[^\s<>"']+|\*\*[^*\n]+\*\*|\*[^*\n]+\*/g;
+  const pattern = /\[(S\d+)\]|https?:\/\/[^\s<>"']+|\*\*[^*\n]+\*\*|\*[^*\n]+\*|<u>[^\n]+?<\/u>|~~[^~\n]+~~|==[^=\n]+==/g;
   const output: ReactNode[] = [];
   let cursor = 0;
   for (const match of value.matchAll(pattern)) {
@@ -22,6 +23,12 @@ function InlineText({ value, sources }: { value: string; sources: Props["sources
     if (citation) {
       const source = sourceMap.get(citation[1] ?? "");
       output.push(source ? <a key={"source-" + index} href={source.url} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline underline-offset-2" title={source.title}>{token}</a> : token);
+    } else if (token.startsWith("<u>")) {
+      output.push(<u key={index}>{token.slice(3, -4)}</u>);
+    } else if (token.startsWith("~~")) {
+      output.push(<s key={index}>{token.slice(2, -2)}</s>);
+    } else if (token.startsWith("==")) {
+      output.push(<mark key={index}>{token.slice(2, -2)}</mark>);
     } else if (token.startsWith("**")) {
       output.push(<strong key={"bold-" + index}>{token.slice(2, -2)}</strong>);
     } else if (token.startsWith("*")) {
@@ -45,7 +52,7 @@ function InlineText({ value, sources }: { value: string; sources: Props["sources
   return output;
 }
 
-function blockTextStyle(block: Exclude<ArticleBlock, { type: "image" }>, document: ArticleDocument): CSSProperties {
+function blockTextStyle(block: Extract<ArticleBlock, { style: unknown }>, document: ArticleDocument): CSSProperties {
   const isHeading = block.type === "heading";
   const alignment = block.style.textAlignment === "INHERIT"
     ? document.appearance.textAlignment
@@ -61,26 +68,36 @@ function blockTextStyle(block: Exclude<ArticleBlock, { type: "image" }>, documen
     color: block.style.color || (isHeading ? document.appearance.headingColor : document.appearance.bodyColor),
     fontFamily: block.style.fontFamily || (isHeading ? document.appearance.headingFontFamily : document.appearance.bodyFontFamily),
     fontSize: (block.style.fontSize || (isHeading ? document.appearance.headingFontSize : document.appearance.bodyFontSize)) + "px",
-    lineHeight: block.style.lineHeight || document.appearance.lineHeight,
+    lineHeight: 1.75,
     textAlign,
     backgroundColor: block.style.backgroundColor || undefined,
-    paddingTop: block.style.paddingTop ? block.style.paddingTop + "px" : undefined,
-    paddingBottom: block.style.paddingBottom ? block.style.paddingBottom + "px" : undefined,
     marginTop: "1rem",
     marginBottom: "1rem",
     overflowWrap: "anywhere",
   };
 }
 
+function ExtendedPreview({ block }: { block: ExtendedBlock }) {
+  switch (block.type) {
+    case "spacer": return <p>&nbsp;</p>;
+    case "button": return <a href={block.url} target={block.target === "BLANK" ? "_blank" : "_self"} rel="noreferrer" className="inline-block rounded-lg bg-[var(--accent)] px-4 py-2 text-[var(--accent-text)]">{block.text}</a>;
+    case "faq": return <div>{block.items.map((item, index) => <details key={index}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</div>;
+    case "table": return <table className="w-full border-collapse"><tbody>{block.rows.map((row, index) => <tr key={index}>{row.map((cell, i) => <td className="border border-[var(--border)] p-2" key={i}>{cell}</td>)}</tr>)}</tbody></table>;
+    case "html": return <iframe title="HTML preview" sandbox="" srcDoc={block.source === "HTML" ? block.content : undefined} src={block.source === "URL" ? block.content : undefined} width={block.width} height={block.height} className="max-w-full"/>;
+    case "gallery": return <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(" + Math.max(1, block.columns) + ", minmax(0, 1fr))" }}>{block.items.map((item, index) => <div key={index} className="rounded border border-[var(--border)] p-2">{item.altText || "Image"} · {item.mediaId || "Media ID required"}</div>)}</div>;
+    case "audio": return <p>Audio · {block.name || block.mediaId || "Media ID required"}</p>;
+    case "video": return <p>Video · {block.mediaId || "Media ID required"}</p>;
+  }
+}
+
 function PreviewBlock({ block, document, sources }: { block: ArticleBlock; document: ArticleDocument; sources: Props["sources"] }) {
-  if (block.type === "divider") return <hr className="my-8 border-0 border-t border-[var(--border-strong)]"/>;
+  if (block.type === "divider") return <hr className="my-8 border-0 border-t border-[var(--border-strong)]" style={{ width: block.width === "SMALL" ? "25%" : block.width === "MEDIUM" ? "50%" : "100%", borderTopStyle: block.lineStyle === "DASHED" ? "dashed" : block.lineStyle === "DOTTED" ? "dotted" : block.lineStyle === "DOUBLE" ? "double" : "solid", marginLeft: block.alignment === "LEFT" ? 0 : "auto", marginRight: block.alignment === "RIGHT" ? 0 : "auto" }}/>;
+  if (isExtendedBlock(block)) return <ExtendedPreview block={block}/>;
   if (block.type === "image") {
     const floating = block.textWrap && (block.alignment === "LEFT" || block.alignment === "RIGHT") && block.width !== "FULL_WIDTH";
     const imageStyle: CSSProperties = {
       width: block.width === "SMALL" ? "220px" : block.width === "ORIGINAL" ? block.media.width + "px" : "100%",
       maxWidth: "100%",
-      border: block.borderWidth + "px solid " + block.borderColor,
-      borderRadius: block.borderRadius + "px",
     };
     const figureStyle: CSSProperties = floating
       ? { float: block.alignment === "LEFT" ? "left" : "right", width: block.width === "SMALL" ? "220px" : "min(48%, 420px)", margin: block.alignment === "LEFT" ? "0.5rem 1.5rem 1rem 0" : "0.5rem 0 1rem 1.5rem" }
@@ -102,7 +119,8 @@ function PreviewBlock({ block, document, sources }: { block: ArticleBlock; docum
     return <blockquote style={blockTextStyle(block, document)} className="border-l-4 border-[var(--accent)] pl-4 italic">{InlineText({ value: block.text, sources })}</blockquote>;
   }
   if (block.type === "list") {
-    return <ul style={blockTextStyle(block, document)} className="list-disc space-y-2 pl-6">{block.items.map((item, index) => <li key={block.id + "-" + index}>{InlineText({ value: item, sources })}</li>)}</ul>;
+    const List = block.ordered ? "ol" : "ul";
+    return <List style={blockTextStyle(block, document)} className={block.ordered ? "list-decimal space-y-2 pl-6" : "list-disc space-y-2 pl-6"}>{block.items.map((item, index) => <li key={block.id + "-" + index}>{InlineText({ value: item, sources })}</li>)}</List>;
   }
   return <p style={blockTextStyle(block, document)}>{InlineText({ value: block.text, sources })}</p>;
 }
@@ -118,7 +136,7 @@ export default function ArticlePreview({ document, title, metaDescription, sourc
         </div>
         <span className="text-xs text-[var(--text-soft)]">{device === "mobile" ? "Mobile" : "Desktop"}</span>
       </div>
-      <div className="min-w-0 overflow-x-auto p-3 sm:p-4" style={{ backgroundColor: document.appearance.canvasColor }}>
+      <div className="min-w-0 overflow-x-auto p-3 sm:p-4">
         <div className={frameClass}>
           <article className="min-h-[560px] min-w-0 overflow-hidden bg-white px-5 py-8 text-slate-800 shadow-sm sm:px-8 sm:py-10" style={{ color: document.appearance.bodyColor, fontFamily: document.appearance.bodyFontFamily, backgroundColor: "#FFFFFF" }}>
             <h1 className="mb-4 break-words font-bold leading-tight tracking-tight" style={{ color: document.appearance.headingColor, fontFamily: document.appearance.headingFontFamily, fontSize: Math.min(42, document.appearance.headingFontSize + 8) + "px" }}>{title || "Your article title"}</h1>

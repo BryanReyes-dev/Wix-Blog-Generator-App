@@ -1,0 +1,1 @@
+declare module "@wix/design-system";

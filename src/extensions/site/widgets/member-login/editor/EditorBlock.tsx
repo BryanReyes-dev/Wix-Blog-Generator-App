@@ -2,6 +2,8 @@ import type { ArticleBlock, BlockStyle, ImageBlock } from "../../../../../lib/ar
 import { Button, Card, Input, Textarea } from "../components/ui";
 import { cx } from "../lib/styles";
 import { EditorIcon } from "./EditorIcon";
+import ExtendedBlockFields from "./ExtendedBlockFields";
+import FormattedTextField from "./FormattedTextField";
 
 const FIELD = "mt-1 text-xs font-semibold leading-5 text-[var(--text-muted)]";
 const RANGE = "mt-2 w-full accent-[var(--accent)]";
@@ -28,14 +30,6 @@ function StyleControls({ value, onChange }: { value: BlockStyle; onChange: (styl
       <div className={FIELD}>
         Text color
         <input type="color" aria-label="Block text color" value={value.color || "#344054"} onChange={(event) => onChange({ ...value, color: event.target.value })} />
-      </div>
-      <div className={FIELD}>
-        Top padding · {value.paddingTop}px
-        <input className={RANGE} type="range" min="0" max="64" value={value.paddingTop} onChange={(event) => onChange({ ...value, paddingTop: Number(event.target.value) })} />
-      </div>
-      <div className={FIELD}>
-        Bottom padding · {value.paddingBottom}px
-        <input className={RANGE} type="range" min="0" max="64" value={value.paddingBottom} onChange={(event) => onChange({ ...value, paddingBottom: Number(event.target.value) })} />
       </div>
       <div className={FIELD}>
         Font size · {value.fontSize || "Theme"}
@@ -87,18 +81,6 @@ function ImageFields({ block, onChange }: { block: ImageBlock; onChange: (next: 
         Allow text to wrap around this image
         <input type="checkbox" className="mt-1" checked={block.textWrap} onChange={(event) => onChange({ ...block, textWrap: event.target.checked })} />
       </div>
-      <div className={FIELD}>
-        Border width · {block.borderWidth}px
-        <input className={RANGE} type="range" min="0" max="12" value={block.borderWidth} onChange={(event) => onChange({ ...block, borderWidth: Number(event.target.value) })} />
-      </div>
-      <div className={FIELD}>
-        Corner radius · {block.borderRadius}px
-        <input className={RANGE} type="range" min="0" max="48" value={block.borderRadius} onChange={(event) => onChange({ ...block, borderRadius: Number(event.target.value) })} />
-      </div>
-      <div className={FIELD}>
-        Border color
-        <input type="color" aria-label="Image border color" value={block.borderColor} onChange={(event) => onChange({ ...block, borderColor: event.target.value })} />
-      </div>
     </div>
   );
 }
@@ -142,13 +124,13 @@ export default function EditorBlock({ block, index, total, onChange, onMove, onR
 
       {(block.type === "paragraph" || block.type === "quote") && (
         <div className={FIELD}>
-          {block.type === "quote" ? "Quoted text" : "Paragraph text"}
-          <Textarea rows={block.type === "quote" ? 3 : 4} maxLength={block.type === "quote" ? 3000 : 5000} value={block.text} onChange={(event) => onChange({ ...block, text: event.target.value })} />
+          <FormattedTextField label={block.type === "quote" ? "Quoted text" : "Paragraph text"} maxLength={block.type === "quote" ? 3000 : 5000} value={block.text} onChange={(text) => onChange({ ...block, text })}/>
         </div>
       )}
 
       {block.type === "list" && (
         <div className={FIELD}>
+          <label><input type="checkbox" checked={block.ordered === true} onChange={(event) => onChange({ ...block, ordered: event.target.checked })}/> Numbered list</label>
           List items
           <Textarea rows={Math.max(3, Math.min(8, block.items.length + 1))} value={block.items.join("\n")} onChange={(event) => onChange({ ...block, items: event.target.value.split("\n") })} placeholder="One item per line" />
         </div>
@@ -165,12 +147,17 @@ export default function EditorBlock({ block, index, total, onChange, onMove, onR
       )}
 
       {block.type === "divider" && (
-        <p className="m-0 py-2 text-sm text-[var(--text-soft)]">A horizontal divider will appear at this position in the article.</p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <label className={FIELD}>Style<select className={SELECT} value={block.lineStyle ?? "SINGLE"} onChange={(e) => onChange({ ...block, lineStyle: e.target.value as "SINGLE" | "DOUBLE" | "DASHED" | "DOTTED" })}>{["SINGLE", "DOUBLE", "DASHED", "DOTTED"].map((v) => <option key={v}>{v}</option>)}</select></label>
+          <label className={FIELD}>Width<select className={SELECT} value={block.width ?? "LARGE"} onChange={(e) => onChange({ ...block, width: e.target.value as "LARGE" | "MEDIUM" | "SMALL" })}>{["LARGE", "MEDIUM", "SMALL"].map((v) => <option key={v}>{v}</option>)}</select></label>
+          <label className={FIELD}>Alignment<select className={SELECT} value={block.alignment ?? "CENTER"} onChange={(e) => onChange({ ...block, alignment: e.target.value as "LEFT" | "CENTER" | "RIGHT" })}>{["LEFT", "CENTER", "RIGHT"].map((v) => <option key={v}>{v}</option>)}</select></label>
+        </div>
       )}
 
-      {block.type !== "image" && block.type !== "divider" && (
+      {"style" in block && block.type !== "divider" && (
         <StyleControls value={block.style} onChange={(style) => onChange({ ...block, style })} />
       )}
+      {!("style" in block) && block.type !== "image" && <ExtendedBlockFields block={block} onChange={onChange}/>}
     </Card>
   );
 }

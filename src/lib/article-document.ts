@@ -1,4 +1,5 @@
 import type { MediaPlacement } from "./media-reference-types";
+import { parseExtendedBlock, extendedToRicos, type ExtendedBlock } from "./ricos-extended.ts";
 
 export type TextAlignment = "LEFT" | "CENTER" | "RIGHT" | "JUSTIFY";
 export type ImageAlignment = "LEFT" | "CENTER" | "RIGHT";
@@ -12,7 +13,6 @@ export type BlockStyle = {
   fontSize: number;
   color: string;
   textAlignment: TextAlignment | "INHERIT";
-  lineHeight: number;
 };
 
 export type ArticleAppearance = {
@@ -22,8 +22,6 @@ export type ArticleAppearance = {
   headingFontSize: number;
   bodyColor: string;
   headingColor: string;
-  canvasColor: string;
-  lineHeight: number;
   textAlignment: TextAlignment;
 };
 
@@ -40,8 +38,8 @@ export type ArticleMedia = {
 export type HeadingBlock = { id: string; type: "heading"; level: 2 | 3 | 4; text: string; style: BlockStyle };
 export type ParagraphBlock = { id: string; type: "paragraph"; text: string; style: BlockStyle };
 export type QuoteBlock = { id: string; type: "quote"; text: string; style: BlockStyle };
-export type ListBlock = { id: string; type: "list"; items: string[]; style: BlockStyle };
-export type DividerBlock = { id: string; type: "divider"; style: BlockStyle };
+export type ListBlock = { id: string; type: "list"; items: string[]; ordered?: boolean; style: BlockStyle };
+export type DividerBlock = { id: string; type: "divider"; style: BlockStyle; lineStyle?: "SINGLE" | "DOUBLE" | "DASHED" | "DOTTED"; width?: "LARGE" | "MEDIUM" | "SMALL"; alignment?: "LEFT" | "CENTER" | "RIGHT" };
 export type ImageBlock = {
   id: string;
   type: "image";
@@ -51,12 +49,9 @@ export type ImageBlock = {
   alignment: ImageAlignment;
   width: ImageWidth;
   textWrap: boolean;
-  borderWidth: number;
-  borderColor: string;
-  borderRadius: number;
 };
 
-export type ArticleBlock = HeadingBlock | ParagraphBlock | QuoteBlock | ListBlock | DividerBlock | ImageBlock;
+export type ArticleBlock = HeadingBlock | ParagraphBlock | QuoteBlock | ListBlock | DividerBlock | ImageBlock | ExtendedBlock;
 export type ArticleDocument = { blocks: ArticleBlock[]; appearance: ArticleAppearance };
 export type CitationSource = { id: string; title: string; url: string };
 export type RicosNode = {
@@ -67,6 +62,7 @@ export type RicosNode = {
   paragraphData?: Record<string, unknown>;
   headingData?: Record<string, unknown>;
   bulletedListData?: Record<string, unknown>;
+  orderedListData?: Record<string, unknown>;
   listItemData?: Record<string, unknown>;
   blockquoteData?: Record<string, unknown>;
   dividerData?: Record<string, unknown>;
@@ -98,7 +94,6 @@ const DEFAULT_BLOCK_STYLE: BlockStyle = {
   fontSize: 0,
   color: "",
   textAlignment: "INHERIT",
-  lineHeight: 0,
 };
 
 export const DEFAULT_ARTICLE_APPEARANCE: ArticleAppearance = {
@@ -108,8 +103,6 @@ export const DEFAULT_ARTICLE_APPEARANCE: ArticleAppearance = {
   headingFontSize: 30,
   bodyColor: "#344054",
   headingColor: "#172033",
-  canvasColor: "#ffffff",
-  lineHeight: 1.75,
   textAlignment: "LEFT",
 };
 
@@ -170,8 +163,6 @@ function parseAppearance(value: unknown): ArticleAppearance {
     headingFontSize: boundedNumber(value.headingFontSize, DEFAULT_ARTICLE_APPEARANCE.headingFontSize, 18, 56, "Heading font size"),
     bodyColor: colorValue(value.bodyColor, DEFAULT_ARTICLE_APPEARANCE.bodyColor, "Body text color"),
     headingColor: colorValue(value.headingColor, DEFAULT_ARTICLE_APPEARANCE.headingColor, "Heading text color"),
-    canvasColor: colorValue(value.canvasColor, DEFAULT_ARTICLE_APPEARANCE.canvasColor, "Preview background"),
-    lineHeight: boundedNumber(value.lineHeight, DEFAULT_ARTICLE_APPEARANCE.lineHeight, 1.1, 2.4, "Line height"),
     textAlignment: alignmentValue(value.textAlignment, DEFAULT_ARTICLE_APPEARANCE.textAlignment),
   };
 }
@@ -187,7 +178,6 @@ function parseBlockStyle(value: unknown): BlockStyle {
     fontSize: boundedNumber(value.fontSize, 0, 0, 56, "Block font size"),
     color: colorValue(value.color, "", "Block text color"),
     textAlignment: blockAlignmentValue(value.textAlignment),
-    lineHeight: value.lineHeight === undefined || value.lineHeight === 0 ? 0 : boundedNumber(value.lineHeight, 0, 1.1, 2.4, "Block line height"),
   };
 }
 
@@ -250,10 +240,13 @@ function parseBlock(value: unknown, index: number): ArticleBlock {
   if (type === "list") {
     if (!Array.isArray(value.items) || value.items.length > 100) throw new ArticleDocumentError("A list can contain up to 100 items.");
     const items = value.items.map((item) => boundedString(item, "List item", 1000));
-    return { id, type, items, style: parseBlockStyle(value.style) };
+    return { id, type, items, ordered: value.ordered === true, style: parseBlockStyle(value.style) };
   }
   if (type === "divider") {
-    return { id, type, style: parseBlockStyle(value.style) };
+    return { id, type, style: parseBlockStyle(value.style),
+      lineStyle: value.lineStyle === "DOUBLE" || value.lineStyle === "DASHED" || value.lineStyle === "DOTTED" ? value.lineStyle : "SINGLE",
+      width: value.width === "MEDIUM" || value.width === "SMALL" ? value.width : "LARGE",
+      alignment: value.alignment === "LEFT" || value.alignment === "RIGHT" ? value.alignment : "CENTER" };
   }
   if (type === "image") {
     const alignment = value.alignment;
@@ -275,12 +268,11 @@ function parseBlock(value: unknown, index: number): ArticleBlock {
       alignment,
       width,
       textWrap: value.textWrap === true,
-      borderWidth: boundedNumber(value.borderWidth, 0, 0, 12, "Image border width"),
-      borderColor: colorValue(value.borderColor, "#D0D5DD", "Image border color"),
-      borderRadius: boundedNumber(value.borderRadius, 0, 0, 48, "Image border radius"),
     };
   }
-  throw new ArticleDocumentError("Article block " + (index + 1) + " has an unsupported type.");
+  const extended = parseExtendedBlock(value, id);
+  if (extended) return extended;
+  throw new ArticleDocumentError("Article block " + (index + 1) + " has an unsupported type or invalid fields.");
 }
 
 export function parseArticleDocument(value: unknown): ArticleDocument {
@@ -437,9 +429,6 @@ export function articleBodyToDocumentWithMedia(
       alignment: layout === "split-left" ? "LEFT" : layout === "split-right" ? "RIGHT" : "CENTER",
       width: layout === "wide" ? "FULL_WIDTH" : "CONTENT",
       textWrap: layout === "split-left" || layout === "split-right",
-      borderWidth: 0,
-      borderColor: "#D0D5DD",
-      borderRadius: 0,
     };
 
     const existing = insertions.get(insertAt) ?? [];
@@ -479,31 +468,25 @@ export function articleDocumentToPlainText(document: ArticleDocument): string {
         return "---";
       case "image":
         return "[Image: " + block.altText + "]" + (block.caption ? " " + block.caption : "");
+      default: return JSON.stringify(extendedToRicos(block));
     }
   }).join("\n\n");
 }
 
-function nodeStyle(style: BlockStyle): Record<string, unknown> | undefined {
-  const result: Record<string, unknown> = {};
-  if (style.backgroundColor) result.backgroundColor = style.backgroundColor;
-  if (style.paddingTop > 0) result.paddingTop = String(style.paddingTop) + "px";
-  if (style.paddingBottom > 0) result.paddingBottom = String(style.paddingBottom) + "px";
-  return Object.keys(result).length ? result : undefined;
-}
-
 function textDecorations(text: string, fontFamily: string, fontSize: number, color: string, sources: CitationSource[]): RicosNode[] {
   const sourceMap = new Map(sources.map((source) => [source.id, source.url] as const));
-  const pattern = /\[(S\d+)\]|https?:\/\/[^\s<>"']+|\*\*[^*\n]+\*\*|\*[^*\n]+\*/g;
+  const pattern = /\[(S\d+)\]|https?:\/\/[^\s<>"']+|\*\*[^*\n]+\*\*|\*[^*\n]+\*|<u>[^\n]+?<\/u>|~~[^~\n]+~~|==[^=\n]+==/g;
   const nodes: RicosNode[] = [];
   let cursor = 0;
 
   const pushText = (value: string, decorations: Array<Record<string, unknown>> = []) => {
     if (!value) return;
+    const colorDecoration = decorations.find((decoration) => decoration.type === "COLOR");
     const baseDecorations: Array<Record<string, unknown>> = [
-      ...decorations,
+      ...decorations.filter((decoration) => decoration.type !== "COLOR"),
       { type: "FONT_FAMILY", fontFamilyData: { value: fontFamily } },
       { type: "FONT_SIZE", fontSizeData: { unit: "PX", value: fontSize } },
-      { type: "COLOR", colorData: { foreground: color } },
+      colorDecoration ?? { type: "COLOR", colorData: { foreground: color } },
     ];
     nodes.push({ type: "TEXT", nodes: [], textData: { text: value, decorations: baseDecorations } });
   };
@@ -519,13 +502,20 @@ function textDecorations(text: string, fontFamily: string, fontSize: number, col
       cursor = index + token.length;
       continue;
     }
+    if (token.startsWith("<u>") || token.startsWith("~~") || token.startsWith("==")) {
+      if (token.startsWith("<u>")) pushText(token.slice(3, -4), [{ type: "UNDERLINE" }]);
+      else if (token.startsWith("~~")) pushText(token.slice(2, -2), [{ type: "STRIKETHROUGH", strikethroughData: true }]);
+      else pushText(token.slice(2, -2), [{ type: "COLOR", colorData: { foreground: color, background: "#FFFF00" } }]);
+      cursor = index + token.length;
+      continue;
+    }
     if (token.startsWith("**")) {
-      pushText(token.slice(2, -2), [{ type: "BOLD" }]);
+      pushText(token.slice(2, -2), [{ type: "BOLD", fontWeightValue: 700 }]);
       cursor = index + token.length;
       continue;
     }
     if (token.startsWith("*")) {
-      pushText(token.slice(1, -1), [{ type: "ITALIC" }]);
+      pushText(token.slice(1, -1), [{ type: "ITALIC", italicData: true }]);
       cursor = index + token.length;
       continue;
     }
@@ -551,29 +541,31 @@ export function articleDocumentToRichContent(value: unknown, sources: CitationSo
   const document = parseArticleDocument(value);
   const nodes: RicosNode[] = [];
 
-  for (const block of document.blocks) {
+  const blocks = document.blocks.flatMap((block): ArticleBlock[] => {
+    if (!("style" in block) || block.type === "divider") return [block];
+    const spacer = (suffix: string): ExtendedBlock => ({ id: block.id + suffix, type: "spacer" });
+    return [...(block.style.paddingTop ? [spacer("-before")] : []), block, ...(block.style.paddingBottom ? [spacer("-after")] : [])];
+  });
+  for (const block of blocks) {
     if (block.type === "divider") {
-      nodes.push({ type: "DIVIDER" });
+      nodes.push({ type: "DIVIDER", dividerData: { lineStyle: block.lineStyle ?? "SINGLE", width: block.width ?? "LARGE", alignment: block.alignment ?? "CENTER" } });
+      continue;
+    }
+    if (block.type !== "heading" && block.type !== "paragraph" && block.type !== "quote" && block.type !== "list" && block.type !== "image") {
+      nodes.push(extendedToRicos(block) as RicosNode);
       continue;
     }
     if (block.type === "image") {
       nodes.push({
         type: "IMAGE",
+        ...(block.caption ? { nodes: [{ type: "CAPTION", nodes: [{ type: "TEXT", textData: { text: block.caption, decorations: [] } }] }] } : {}),
         imageData: {
             image: { src: { id: block.media.id }, width: block.media.width, height: block.media.height },
             altText: block.altText,
-            caption: block.caption,
             containerData: {
               width: { size: block.width },
               alignment: block.alignment,
               textWrap: block.textWrap,
-            },
-            styles: {
-              border: {
-                width: block.borderWidth,
-                color: block.borderColor,
-                radius: block.borderRadius,
-              },
             },
           },
       });
@@ -588,13 +580,10 @@ export function articleDocumentToRichContent(value: unknown, sources: CitationSo
     const size = blockStyle.fontSize || (isHeading ? document.appearance.headingFontSize : document.appearance.bodyFontSize);
     const color = blockStyle.color || (isHeading ? document.appearance.headingColor : document.appearance.bodyColor);
     const textAlignment = blockStyle.textAlignment === "INHERIT" ? document.appearance.textAlignment : blockStyle.textAlignment;
-    const lineHeight = blockStyle.lineHeight || document.appearance.lineHeight;
     const sharedTextStyle = {
       textAlignment,
-      lineHeight: String(lineHeight),
-      fontSize: { unit: "PX", value: size },
     };
-    const style = nodeStyle(blockStyle);
+    const style = blockStyle.backgroundColor ? { backgroundColor: blockStyle.backgroundColor } : undefined;
 
     if (isList) {
       const listNodes: RicosNode[] = block.items.map((item) => ({
@@ -605,7 +594,8 @@ export function articleDocumentToRichContent(value: unknown, sources: CitationSo
           paragraphData: { textStyle: sharedTextStyle },
         }],
       }));
-      nodes.push({ type: "BULLETED_LIST", nodes: listNodes, bulletedListData: {}, ...(style ? { style } : {}) });
+      nodes.push({ type: block.ordered ? "ORDERED_LIST" : "BULLETED_LIST", nodes: listNodes,
+        ...(block.ordered ? { orderedListData: { indentation: 0 } } : { bulletedListData: { indentation: 0 } }), ...(style ? { style } : {}) });
       continue;
     }
 

@@ -1,5 +1,58 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createWixDraftPayload } from '../src/lib/wix-draft-payload.ts';
+
+test('Ricos export handles fashion blocks and legacy styling', () => {
+  const document = articleBodyToDocument('## Collection\n\nA <u>detail</u> and ~~old~~ and ==new==.', (() => {
+    let id = 0;
+    return () => String(++id);
+  })());
+  document.blocks[0].style.textAlignment = 'CENTER';
+  document.blocks[0].style.color = '#123456';
+  document.blocks[0].style.paddingBottom = 12;
+  document.blocks.push(
+    { id: 'list', type: 'list', ordered: true, items: ['Look one'], style: document.blocks[0].style },
+    { id: 'divider', type: 'divider', lineStyle: 'DASHED', width: 'SMALL', alignment: 'LEFT' },
+    { id: 'button', type: 'button', text: 'Shop', url: 'https://example.com', target: 'BLANK' },
+    { id: 'faq', type: 'faq', items: [{ question: 'Size?', answer: 'Regular.' }], expandOnlyOne: true },
+    { id: 'video', type: 'video', mediaId: 'video/example', duration: 10, thumbnailId: '', width: 100, height: 100 },
+    { id: 'audio', type: 'audio', mediaId: 'mp3/example', name: 'Track', authorName: '', disableDownload: true },
+    { id: 'gallery', type: 'gallery', items: [{ mediaId: 'image', width: 100, height: 100, altText: 'Look' }], columns: 2 },
+    { id: 'table', type: 'table', rows: [['Size', 'Fit'], ['S', 'Slim']] },
+    { id: 'html', type: 'html', source: 'HTML', content: '<p>Collection</p>', width: 600, height: 300 },
+  );
+  const nodes = articleDocumentToRichContent(document).nodes;
+  assert.equal(nodes[0].headingData.textStyle.textAlignment, 'CENTER');
+  assert.ok(nodes[0].nodes[0].textData.decorations.some((d) => d.type === 'COLOR' && d.colorData.foreground === '#123456'));
+  for (const type of ['ORDERED_LIST', 'DIVIDER', 'BUTTON', 'COLLAPSIBLE_LIST', 'VIDEO', 'AUDIO', 'GALLERY', 'TABLE', 'HTML']) {
+    assert.ok(nodes.some((node) => node.type === type), type);
+  }
+  const json = JSON.stringify(nodes);
+  for (const decoration of ['UNDERLINE', 'STRIKETHROUGH', 'background']) assert.ok(json.includes(decoration));
+  assert.ok(nodes.some((node) => node.type === 'PARAGRAPH' && !node.nodes));
+  assert.ok(!json.includes('paddingBottom'));
+  assert.throws(() => parseArticleDocument({ ...document, blocks: [{ id: 'bad', type: 'table', rows: [['a'], ['b', 'c']] }] }));
+});
+
+test('Wix draft payload includes rich content and SEO metadata', () => {
+  const richContent = { nodes: [{ type: 'PARAGRAPH' }] };
+  const payload = createWixDraftPayload({
+    title: 'Garden guide',
+    memberId: 'example-member',
+    metaDescription: 'A simple guide.',
+    seoSlug: 'garden-guide',
+    featured: false,
+    hashtags: ['gardening'],
+    seoKeywords: ['garden', 'plants'],
+  }, richContent);
+  assert.deepEqual(payload.richContent, richContent);
+  assert.deepEqual(payload.seoData.settings.keywords, [
+    { term: 'garden', isMain: true },
+    { term: 'plants', isMain: false },
+  ]);
+  assert.equal(payload.seoData.tags[0].props.content, payload.excerpt);
+  assert.equal(payload.seoSlug, 'garden-guide');
+});
 import {
   ApiError,
   getActiveWixToken,
@@ -17,8 +70,10 @@ import {
 } from '../src/lib/blog-content.ts';
 import {
   articleBodyToDocumentWithMedia,
+  articleBodyToDocument,
   articleDocumentToPlainText,
   articleDocumentToRichContent,
+  parseArticleDocument,
 } from '../src/lib/article-document.ts';
 import { createSubmissionGate } from '../src/lib/server/draft-submissions.ts';
 import { AI_GENERATION_TIMEOUT_MS, AiProviderError, generateBlogArticle } from '../src/lib/server/generate-blog-article.ts';
@@ -399,6 +454,10 @@ test('reference images become editable Wix image blocks at AI-selected placement
   assert.ok(imageNode);
   assert.equal(imageNode.imageData.image.src.id, 'wix_original_image_id');
   assert.equal(imageNode.imageData.altText, 'A bright living room with plants.');
+  assert.equal(imageNode.nodes[0].type, 'CAPTION');
+  assert.equal(imageNode.nodes[0].nodes[0].textData.text, 'A finished room.');
+  assert.equal(imageNode.imageData.caption, undefined);
+  assert.equal(imageNode.imageData.styles, undefined);
   assert.match(articleDocumentToPlainText(document), /\[Image: A bright living room with plants\.\] A finished room\./);
 });
 
