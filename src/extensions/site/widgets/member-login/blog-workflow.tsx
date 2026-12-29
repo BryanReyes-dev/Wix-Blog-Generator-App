@@ -163,7 +163,8 @@ export default function BlogWorkflow({ identity, signOut }: Props) {
 
   return (
     <div className={cx(
-      "box-border mx-auto flex min-h-full w-full max-w-[1200px] min-w-0 flex-col gap-5 bg-[var(--page)] p-3 font-sans text-[var(--text)] sm:gap-6 sm:p-4 lg:p-8",
+      "box-border mx-auto flex min-h-full w-full min-w-0 flex-col gap-5 bg-[var(--page)] p-3 font-sans text-[var(--text)] sm:gap-6 sm:p-4 lg:p-8",
+      !review && "max-w-[1200px]",
       themeTokens(preferences.theme),
     )}>
       <WorkflowHeader

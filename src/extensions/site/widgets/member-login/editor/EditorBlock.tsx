@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { tableCell } from "../../../../../lib/ricos-extended";
 import type { ArticleBlock, BlockStyle, ImageBlock } from "../../../../../lib/article-document";
+import type { NewBlockType } from "./ArticleEditor";
 import { applyImageUpload } from "../../../../../lib/article-document";
 import { uploadOriginalImage } from "../lib/article-media-upload";
 import BlockMediaField from "./BlockMediaField";
@@ -8,7 +9,7 @@ import { Button, Card, Input, Textarea } from "../components/ui";
 import { cx } from "../lib/styles";
 import { EditorIcon } from "./EditorIcon";
 import ExtendedBlockFields, { ExtendedStyleControls } from "./ExtendedBlockFields";
-import FormattedTextField from "./FormattedTextField";
+import FormattedTextField, { InlineStyleControls } from "./FormattedTextField";
 
 const FIELD = "mt-1 text-xs font-semibold leading-5 text-[var(--text-muted)]";
 const RANGE = "mt-2 w-full accent-[var(--accent)]";
@@ -56,6 +57,19 @@ const StyleControls = ({ value, onChange }: { value: BlockStyle; onChange: (styl
           <option value="JUSTIFY">Justify</option>
         </select>
       </div>
+      <label className={FIELD}>
+        Line spacing
+        <select className={SELECT} value={value.lineHeight ?? ""} onChange={(event) => onChange({ ...value, lineHeight: event.target.value ? Number(event.target.value) : undefined })}>
+          <option value="">Default</option>
+          {[1, 1.25, 1.5, 2, 2.5, 3].map((height) => <option key={height} value={height}>{height}</option>)}
+        </select>
+      </label>
+      <label className={FIELD}>
+        Indentation
+        <select className={SELECT} value={value.indentation ?? 0} onChange={(event) => onChange({ ...value, indentation: Number(event.target.value) })}>
+          {[0, 1, 2, 3, 4].map((level) => <option key={level} value={level}>{level === 0 ? "None" : level}</option>)}
+        </select>
+      </label>
     </>
   );
 };
@@ -77,6 +91,7 @@ function ImageFields({ block, onChange }: { block: ImageBlock; onChange: (next: 
 
 const EditorBlock = ({ block, index, total, onChange, onMove, onRemove }: Props) => {
   const [tableExpanded, setTableExpanded] = useState(false);
+  const textRef = useRef<HTMLTextAreaElement>(null);
   const firstCell = block.type === "table" && block.rows[0]?.[0] !== undefined
     ? tableCell(block.rows[0][0]).text.replace(/\s+/g, " ").trim()
     : "";
@@ -107,34 +122,17 @@ const EditorBlock = ({ block, index, total, onChange, onMove, onRemove }: Props)
         </div>
       </div>
 
-      {block.type === "heading" ? (
-        <div className="grid gap-2 sm:grid-cols-[100px_minmax(0,1fr)]">
-          <div className={FIELD}>
-            Level
-            <select className={SELECT} value={String(block.level)} onChange={(event) => onChange({ ...block, level: Number(event.target.value) as 2 | 3 | 4 })}>
-              <option value="2">H2</option>
-              <option value="3">H3</option>
-              <option value="4">H4</option>
-            </select>
-          </div>
-          <div className={FIELD}>
-            Heading text
-            <Input maxLength={500} value={block.text} onChange={(event) => onChange({ ...block, text: event.target.value })} />
-          </div>
-        </div>
-      ) : null}
-
-      {(block.type === "paragraph" || block.type === "quote") && (
-        <div className={FIELD}>
-          <FormattedTextField label={block.type === "quote" ? "Quoted text" : "Paragraph text"} maxLength={block.type === "quote" ? 3000 : 5000} value={block.text} onChange={(text) => onChange({ ...block, text })}/>
-        </div>
+      {(block.type === "heading" || block.type === "paragraph" || block.type === "quote") && (
+        <FormattedTextField label={block.type === "heading" ? "Heading text" : block.type === "quote" ? "Quoted text" : "Paragraph text"}
+          maxLength={block.type === "heading" ? 500 : block.type === "quote" ? 3000 : 5000}
+          inputRef={textRef} value={block.text} onChange={(text) => onChange({ ...block, text })}/>
       )}
 
       {block.type === "list" && (
         <div className={FIELD}>
           <label><input type="checkbox" checked={block.ordered === true} onChange={(event) => onChange({ ...block, ordered: event.target.checked })}/> Numbered list</label>
-          List items
-          <Textarea rows={Math.max(3, Math.min(8, block.items.length + 1))} value={block.items.join("\n")} onChange={(event) => onChange({ ...block, items: event.target.value.split("\n") })} placeholder="One item per line" />
+          <FormattedTextField label="List items" inputRef={textRef} maxLength={100099} value={block.items.join("\n")}
+            onChange={(text) => onChange({ ...block, items: text.split("\n") })}/>
         </div>
       )}
 
@@ -145,7 +143,6 @@ const EditorBlock = ({ block, index, total, onChange, onMove, onRemove }: Props)
               const current = latest.current.block;
               if (current.type === "image") latest.current.onChange(applyImageUpload(current, media));
             }} onRemove={onRemove}/>
-          <ImageFields block={block} onChange={onChange} />
         </div>
       )}
 
@@ -158,8 +155,21 @@ const EditorBlock = ({ block, index, total, onChange, onMove, onRemove }: Props)
       {!("style" in block) && block.type !== "image" && block.type !== "table" && <ExtendedBlockFields block={block} onChange={onChange}/>}
       {("style" in block || ["image", "table", "html", "gallery"].includes(block.type)) && (
         <details className="mt-3 border-t border-[var(--border)] pt-3">
-          <summary className="cursor-pointer text-xs font-semibold text-[var(--text-muted)]">Block styling</summary>
+          <summary className="cursor-pointer text-xs font-semibold text-[var(--text-muted)]">Styling options</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {(block.type === "heading" || block.type === "paragraph" || block.type === "quote" || block.type === "list") &&
+              <InlineStyleControls inputRef={textRef} list={block.type === "list"} value={block.type === "list" ? block.items.join("\n") : block.text}
+                maxLength={block.type === "heading" ? 500 : block.type === "quote" ? 3000 : block.type === "list" ? 100099 : 5000}
+                onChange={(text) => block.type === "list" ? onChange({ ...block, items: text.split("\n") }) : onChange({ ...block, text })}/>}
+            {(block.type === "heading" || block.type === "paragraph") && <label className={FIELD}>Paragraph style
+              <select className={SELECT} value={block.type === "heading" ? String(block.level) : "paragraph"} onChange={(event) => {
+                const level = event.target.value;
+                if (level === "paragraph") onChange({ id: block.id, type: "paragraph", text: block.text, style: block.style });
+                else onChange({ id: block.id, type: "heading", level: Number(level) as 2 | 3 | 4, text: block.text, style: block.style });
+              }}>
+                <option value="paragraph">Paragraph</option><option value="2">Heading H2</option><option value="3">Heading H3</option><option value="4">Heading H4</option>
+              </select>
+            </label>}
             {"style" in block && block.type !== "divider" && <StyleControls value={block.style} onChange={(style) => onChange({ ...block, style })}/>}
             {block.type === "divider" && <>
               <label className={FIELD}>Style<select className={SELECT} value={block.lineStyle ?? "SINGLE"} onChange={(e) => onChange({ ...block, lineStyle: e.target.value as "SINGLE" | "DOUBLE" | "DASHED" | "DOTTED" })}>{["SINGLE", "DOUBLE", "DASHED", "DOTTED"].map((v) => <option key={v}>{v}</option>)}</select></label>
@@ -167,8 +177,10 @@ const EditorBlock = ({ block, index, total, onChange, onMove, onRemove }: Props)
               <label className={FIELD}>Alignment<select className={SELECT} value={block.alignment ?? "CENTER"} onChange={(e) => onChange({ ...block, alignment: e.target.value as "LEFT" | "CENTER" | "RIGHT" })}>{["LEFT", "CENTER", "RIGHT"].map((v) => <option key={v}>{v}</option>)}</select></label>
             </>}
             {block.type === "image" && <>
+              <ImageFields block={block} onChange={onChange}/>
+              <label className={FIELD}>Image link<input type="url" className={SELECT} value={block.link ?? ""} onChange={(event) => onChange({ ...block, link: event.target.value })} placeholder="https://example.com"/></label>
               <label className={FIELD}>Image width<select className={SELECT} value={block.width} onChange={(event) => onChange({ ...block, width: event.target.value as ImageBlock["width"] })}>
-                {["SMALL", "CONTENT", "ORIGINAL", "FULL_WIDTH"].map((width) => <option key={width} value={width}>{width.toLowerCase().replace("_", " ")}</option>)}
+                {[["SMALL", "Small fit"], ["CONTENT", "Medium"], ["ORIGINAL", "Original"], ["FULL_WIDTH", "Full width"]].map(([width, label]) => <option key={width} value={width}>{label}</option>)}
               </select></label>
               <label className={FIELD}>Alignment<select className={SELECT} value={block.alignment} onChange={(event) => onChange({ ...block, alignment: event.target.value as ImageBlock["alignment"] })}>
                 {["LEFT", "CENTER", "RIGHT"].map((alignment) => <option key={alignment}>{alignment}</option>)}

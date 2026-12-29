@@ -66,6 +66,14 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
     setNewBlockType("paragraph");
   };
 
+  const addBlockBelow = (index: number, type: NewBlockType) => {
+    if (type === "image") {
+      fileInputRef.current?.click();
+      return;
+    }
+    dispatch({ type: "add_block", block: emptyBlock(type), index: index + 1 });
+  };
+
   const handleImageFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -124,6 +132,7 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
             onChange={(next) => updateBlock(index, next)}
             onMove={(direction) => moveBlock(index, direction)}
             onRemove={() => removeBlock(index)}
+            onAddBlock={(type) => addBlockBelow(index, type)}
           />
         ))}
       </div>

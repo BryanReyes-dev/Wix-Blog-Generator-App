@@ -1,6 +1,6 @@
 import type { MediaPlacement } from "./media-reference-types";
 import { parseExtendedBlock, extendedToRicos, type ExtendedBlock } from "./ricos-extended.ts";
-import { inlinePattern, coloredToken } from "./inline-format.ts";
+import { inlineRuns } from "./inline-decorations.ts";
 import type { GeneratedBlock, RecordingAsset } from "./generated-blocks.ts";
 
 export type TextAlignment = "LEFT" | "CENTER" | "RIGHT" | "JUSTIFY";
@@ -15,6 +15,8 @@ export type BlockStyle = {
   fontSize: number;
   color: string;
   textAlignment: TextAlignment | "INHERIT";
+  lineHeight?: number;
+  indentation?: number;
 };
 
 export type ArticleAppearance = {
@@ -51,6 +53,7 @@ export type ImageBlock = {
   alignment: ImageAlignment;
   width: ImageWidth;
   textWrap: boolean;
+  link?: string;
 };
 
 export const applyImageUpload = (block: ImageBlock, media: ArticleMedia): ImageBlock => ({ ...block, media });
@@ -167,6 +170,16 @@ function blockAlignmentValue(value: unknown): TextAlignment | "INHERIT" {
   return alignmentValue(value, "LEFT");
 }
 
+function optionalLink(value: unknown): string | undefined {
+  if (value === undefined || value === "") return undefined;
+  const url = boundedString(value, "Image link", 2048);
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed.href;
+  } catch { /* Report the same validation error for malformed URLs. */ }
+  throw new ArticleDocumentError("Image links must use HTTP or HTTPS.");
+}
+
 function fontValue(value: unknown, fallback: string, label: string): string {
   if (value === undefined || value === null || value === "") return fallback;
   if (typeof value !== "string" || !(FONT_FAMILIES as readonly string[]).includes(value)) {
@@ -200,6 +213,8 @@ function parseBlockStyle(value: unknown): BlockStyle {
     fontSize: boundedNumber(value.fontSize, 0, 0, 56, "Block font size"),
     color: colorValue(value.color, "", "Block text color"),
     textAlignment: blockAlignmentValue(value.textAlignment),
+    ...(value.lineHeight !== undefined ? { lineHeight: boundedNumber(value.lineHeight, 1.5, 1, 3, "Line spacing") } : {}),
+    ...(value.indentation !== undefined ? { indentation: boundedNumber(value.indentation, 0, 0, 4, "Indentation") } : {}),
   };
 }
 
@@ -290,6 +305,7 @@ function parseBlock(value: unknown, index: number): ArticleBlock {
       alignment,
       width,
       textWrap: value.textWrap === true,
+      link: optionalLink(value.link),
     };
   }
   const extended = parseExtendedBlock(value, id);
@@ -411,7 +427,6 @@ export const addGeneratedBlocks = (
       case "button": return { id, type: "button", text: block.text, url: block.url, target: "BLANK" };
       case "faq": return { id, type: "faq", items: block.items, expandOnlyOne: false, initialExpandedItems: "NONE", direction: "LTR" };
       case "table": return { id, type: "table", rows: block.rows };
-      case "html": return { id, type: "html", source: "HTML", content: block.content, width: 600, height: 300 };
       case "image": return { id, type: "image", media: imageFor(block.referenceId), altText: block.altText || imageFor(block.referenceId).name,
         caption: "", alignment: "CENTER", width: "CONTENT", textWrap: false };
       case "gallery": return { id, type: "gallery", columns: Math.min(3, block.referenceIds.length), items: block.referenceIds.map((referenceId) => {
@@ -549,89 +564,16 @@ export function articleDocumentToPlainText(document: ArticleDocument): string {
 }
 
 const textDecorations = (text: string, fontFamily: string, fontSize: number, color: string, sources: CitationSource[]): RicosNode[] => {
-  const sourceMap = new Map(sources.map((source) => [source.id, source.url] as const));
-  const pattern = inlinePattern();
-  const nodes: RicosNode[] = [];
-  let cursor = 0;
-
-  const pushText = (value: string, decorations: Array<Record<string, unknown>> = []) => {
-    if (!value) return;
-    const colorDecoration = decorations.find((decoration) => decoration.type === "COLOR");
-    const baseDecorations: Array<Record<string, unknown>> = [
-      ...decorations.filter((decoration) => decoration.type !== "COLOR"),
+  return inlineRuns(text, new Map(sources.map((source) => [source.id, source.url]))).map((run) => {
+    const colors = run.decorations.filter((decoration) => decoration.type === "COLOR");
+    const colorData = Object.assign({ foreground: color }, ...colors.map((decoration) => decoration.colorData));
+    return { type: "TEXT", nodes: [], textData: { text: run.text, decorations: [
+      ...run.decorations.filter((decoration) => decoration.type !== "COLOR"),
       { type: "FONT_FAMILY", fontFamilyData: { value: fontFamily } },
       { type: "FONT_SIZE", fontSizeData: { unit: "PX", value: fontSize } },
-      colorDecoration ?? { type: "COLOR", colorData: { foreground: color } },
-    ];
-    nodes.push({ type: "TEXT", nodes: [], textData: { text: value, decorations: baseDecorations } });
-  };
-  const pushColored = (value: string, kind: "color" | "highlight", selected: string) => {
-    const runs = textDecorations(value, fontFamily, fontSize, color, sources);
-    for (const run of runs) {
-      if (!run.textData) continue;
-      run.textData.decorations = run.textData.decorations.map((decoration) => {
-        if (decoration.type !== "COLOR") return decoration;
-        const colorData = decoration.colorData as { foreground?: string; background?: string } | undefined;
-        return { ...decoration, colorData: { ...colorData, [kind === "color" ? "foreground" : "background"]: selected } };
-      });
-      nodes.push(run);
-    }
-  };
-
-  for (const match of text.matchAll(pattern)) {
-    const token = match[0];
-    const index = match.index;
-    if (index > cursor) pushText(text.slice(cursor, index));
-    const colored = coloredToken(token);
-    if (colored) {
-      pushColored(colored.text, colored.kind, colored.color);
-      cursor = index + token.length;
-      continue;
-    }
-    const citation = /^\[(S\d+)\]$/.exec(token);
-    if (citation) {
-      const url = sourceMap.get(citation[1] ?? "");
-      pushText(token, url ? [{ type: "LINK", linkData: { link: { url, target: "BLANK", rel: { noreferrer: true } } } }] : []);
-      cursor = index + token.length;
-      continue;
-    }
-    if (token.startsWith("==")) {
-      pushColored(token.slice(2, -2), "highlight", "#FFFF00");
-      cursor = index + token.length;
-      continue;
-    }
-    if (token.startsWith("<u>") || token.startsWith("~~")) {
-      if (token.startsWith("<u>")) pushText(token.slice(3, -4), [{ type: "UNDERLINE" }]);
-      else pushText(token.slice(2, -2), [{ type: "STRIKETHROUGH", strikethroughData: true }]);
-      cursor = index + token.length;
-      continue;
-    }
-    if (token.startsWith("**")) {
-      pushText(token.slice(2, -2), [{ type: "BOLD", fontWeightValue: 700 }]);
-      cursor = index + token.length;
-      continue;
-    }
-    if (token.startsWith("*")) {
-      pushText(token.slice(1, -1), [{ type: "ITALIC", italicData: true }]);
-      cursor = index + token.length;
-      continue;
-    }
-    const trailing = /[),.;!?]+$/.exec(token)?.[0] ?? "";
-    const candidate = trailing ? token.slice(0, -trailing.length) : token;
-    let safeUrl = "";
-    try {
-      const parsed = new URL(candidate);
-      if (parsed.protocol === "http:" || parsed.protocol === "https:") safeUrl = parsed.href;
-    } catch {
-      safeUrl = "";
-    }
-    pushText(candidate, safeUrl ? [{ type: "LINK", linkData: { link: { url: safeUrl, target: "BLANK", rel: { noreferrer: true } } } }] : []);
-    if (trailing) pushText(trailing);
-    cursor = index + token.length;
-  }
-  if (cursor < text.length) pushText(text.slice(cursor));
-  if (nodes.length === 0) pushText(text);
-  return nodes;
+      { type: "COLOR", colorData },
+    ] } };
+  });
 };
 
 export const articleDocumentToRichContent = (value: unknown, sources: CitationSource[] = []): { nodes: RicosNode[] } => {
@@ -663,11 +605,8 @@ export const articleDocumentToRichContent = (value: unknown, sources: CitationSo
         imageData: {
             image: { src: { id: block.media.id }, width: block.media.width, height: block.media.height },
             altText: block.altText,
-            containerData: {
-              width: { size: block.width },
-              alignment: block.alignment,
-              textWrap: block.textWrap,
-            },
+            ...(block.link ? { link: { url: block.link, target: "BLANK", rel: { noreferrer: true } } } : {}),
+            containerData: { width: { size: block.width }, alignment: block.alignment, textWrap: block.textWrap },
           },
       });
       continue;
@@ -683,6 +622,7 @@ export const articleDocumentToRichContent = (value: unknown, sources: CitationSo
     const textAlignment = blockStyle.textAlignment === "INHERIT" ? document.appearance.textAlignment : blockStyle.textAlignment;
     const sharedTextStyle = {
       textAlignment,
+      ...(blockStyle.lineHeight ? { lineHeight: String(blockStyle.lineHeight) } : {}),
     };
     const style = blockStyle.backgroundColor ? { backgroundColor: blockStyle.backgroundColor } : undefined;
 
@@ -697,7 +637,7 @@ export const articleDocumentToRichContent = (value: unknown, sources: CitationSo
         }],
       }));
       nodes.push({ type: block.ordered ? "ORDERED_LIST" : "BULLETED_LIST", nodes: listNodes,
-        ...(block.ordered ? { orderedListData: { indentation: 0 } } : { bulletedListData: { indentation: 0 } }), ...(style ? { style } : {}) });
+        ...(block.ordered ? { orderedListData: { indentation: blockStyle.indentation ?? 0 } } : { bulletedListData: { indentation: blockStyle.indentation ?? 0 } }), ...(style ? { style } : {}) });
       continue;
     }
 
@@ -706,7 +646,7 @@ export const articleDocumentToRichContent = (value: unknown, sources: CitationSo
       nodes.push({
         type: "HEADING",
         nodes: textDecorations(text, family, size, color, sources),
-        headingData: { level: block.level, textStyle: sharedTextStyle },
+        headingData: { level: block.level, textStyle: sharedTextStyle, ...(blockStyle.indentation ? { indentation: blockStyle.indentation } : {}) },
         ...(style ? { style } : {}),
       });
     } else if (isQuote) {
@@ -715,7 +655,7 @@ export const articleDocumentToRichContent = (value: unknown, sources: CitationSo
         nodes: [{
           type: "PARAGRAPH",
           nodes: textDecorations(text, family, size, color, sources),
-          paragraphData: { textStyle: sharedTextStyle },
+          paragraphData: { textStyle: sharedTextStyle, ...(blockStyle.indentation ? { indentation: blockStyle.indentation } : {}) },
         }],
         blockquoteData: { indentation: 1 },
         ...(style ? { style } : {}),
@@ -724,7 +664,7 @@ export const articleDocumentToRichContent = (value: unknown, sources: CitationSo
       nodes.push({
         type: "PARAGRAPH",
         nodes: textDecorations(text, family, size, color, sources),
-        paragraphData: { textStyle: sharedTextStyle },
+        paragraphData: { textStyle: sharedTextStyle, ...(blockStyle.indentation ? { indentation: blockStyle.indentation } : {}) },
         ...(style ? { style } : {}),
       });
     }

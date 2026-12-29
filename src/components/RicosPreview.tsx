@@ -4,6 +4,7 @@ import type { HTMLData } from "@wix/auto_sdk_blog_draft-posts";
 import type { RicosNode } from "../lib/article-document";
 import { htmlPreviewFrame } from "../lib/html-preview";
 import "@wix/ricos/css/all-plugins-viewer.css";
+import "./ricos-preview.css";
 
 const loadViewer = () => import("@wix/ricos/viewer").then(({ RicosViewer, quickStartViewerPlugins, pluginTextColorViewer, pluginTextHighlightViewer }) => {
   const colorPlugins = [pluginTextColorViewer(), pluginTextHighlightViewer()];
@@ -24,9 +25,10 @@ const PreviewHtml = ({ node }: { node: unknown }) => {
   const data = (node as { htmlData?: HTMLData }).htmlData;
   const { srcDoc, src, width, height } = htmlPreviewFrame(data);
   if (!srcDoc && !src) return <p>HTML content is empty.</p>;
-  return <div style={{ display: "flex", justifyContent: "center" }}>
+  return <div className="ricos-preview-html">
     <iframe title="HTML embed preview" srcDoc={srcDoc} src={src}
-      sandbox="" style={{ display: "block", width, maxWidth: "100%", height, minHeight: height, border: 0 }}/>
+      sandbox="allow-scripts" width={width} height={height}
+      style={{ display: "block", width, maxWidth: "100%", height, minHeight: height, border: 0 }}/>
   </div>;
 };
 
@@ -71,7 +73,20 @@ export const RicosPreview = ({ content, isMobile = false, navigation }: {
   }, []);
   const plugins = useMemo(() => {
     if (!viewer) return [];
-    if (!navigation) return viewer.plugins;
+    const imageLayoutPlugin = {
+      type: "previewImageLayout", config: {}, nodeViewDecorators: [{
+        rule: (node: RicosNode) => node.type === "IMAGE",
+        decorate: ({ node, element }: { node: RicosNode; element?: ReactElement }) => {
+          if (!element) return <></>;
+          const container = node.imageData?.containerData as { width?: { custom?: string } } | undefined;
+          const width = Number(container?.width?.custom);
+          const maxWidth = Number.isFinite(width) && width > 0 ? width : undefined;
+          return <div className="ricos-preview-image" style={{ maxWidth }}>{element}</div>;
+        },
+      }],
+    };
+    const withImages = [...viewer.plugins, imageLayoutPlugin];
+    if (!navigation) return withImages as NonNullable<RicosViewerProps["plugins"]>;
     const navigationPlugin = {
       type: "previewNavigation", config: {}, nodeViewDecorators: [{
         rule: () => true,
@@ -88,9 +103,9 @@ export const RicosPreview = ({ content, isMobile = false, navigation }: {
         },
       }],
     };
-    return [...viewer.plugins, navigationPlugin] as NonNullable<RicosViewerProps["plugins"]>;
+    return [...withImages, navigationPlugin] as NonNullable<RicosViewerProps["plugins"]>;
   }, [viewer, navigation, content]);
-  return <>{segments.map((segment) => {
+  return <div data-ricos-preview="">{segments.map((segment) => {
     const first = segment.nodes[0]!;
     if (segment.html) {
       const index = content.nodes.indexOf(first);
@@ -106,5 +121,5 @@ export const RicosPreview = ({ content, isMobile = false, navigation }: {
     const Viewer = viewer.Viewer;
     return <Viewer key={key} content={{ nodes: segment.nodes } as NonNullable<RicosViewerProps["content"]>} plugins={plugins}
       isMobile={isMobile} shouldNormalizeRichContent={false} onError={onViewerError}/>;
-  })}</>;
+  })}</div>;
 };

@@ -4,7 +4,6 @@ import { Input, Textarea } from "../components/ui";
 import { uploadOriginalImage } from "../lib/article-media-upload";
 import { uploadBlockRecording } from "../lib/block-media-upload";
 import BlockMediaField from "./BlockMediaField";
-import FormattedTextField from "./FormattedTextField";
 
 export const newExtendedBlock = (type: ExtendedType, id: string): ExtendedBlock => {
   switch (type) {
@@ -35,9 +34,16 @@ export const ExtendedStyleControls = ({ block, onChange }: {
     <label className="grid gap-1 text-xs">Width (px)<Input type="number" min={1} max={20000} value={block.width} onChange={(event) => onChange({ ...block, width: Number(event.target.value) })}/></label>
     <label className="grid gap-1 text-xs">Height (px)<Input type="number" min={1} max={20000} value={block.height} onChange={(event) => onChange({ ...block, height: Number(event.target.value) })}/></label>
   </>;
-  if (block.type === "gallery") return <label className="grid gap-1 text-xs">Columns
+  if (block.type === "gallery") return <>
+    <label className="grid gap-1 text-xs">Gallery layout
+      <select value={block.layout ?? "GRID"} onChange={(event) => onChange({ ...block, layout: event.target.value as "GRID" | "MASONRY" | "SLIDER" })}>
+        <option value="GRID">Grid</option><option value="MASONRY">Masonry</option><option value="SLIDER">Slider</option>
+      </select>
+    </label>
+    {(block.layout ?? "GRID") !== "SLIDER" && <label className="grid gap-1 text-xs">Columns
     <Input type="number" min={1} max={6} value={block.columns} onChange={(event) => onChange({ ...block, columns: Math.max(1, Math.min(6, Number(event.target.value))) })}/>
-  </label>;
+    </label>}
+  </>;
   const updateCell = (rowIndex: number, colIndex: number, next: TableCell) => onChange({ ...block,
     rows: block.rows.map((row, r) => r === rowIndex ? row.map((cell, c) => c === colIndex ? next : cell) : row) });
   return <>
@@ -139,7 +145,7 @@ const ExtendedBlockFields = ({ block, onChange }: { block: ExtendedBlock; onChan
         {row.map((raw, c) => {
           const value = tableCell(raw);
           return <div key={c} className="grid gap-2">
-            <FormattedTextField label={"Cell " + (c + 1)} value={value.text} maxLength={2000} onChange={(text) => updateCell(r, c, { ...value, text })}/>
+            <label className="grid gap-1 text-xs">Cell {c + 1}<Textarea value={value.text} maxLength={2000} onChange={(e) => updateCell(r, c, { ...value, text: e.target.value })}/></label>
             <BlockMediaField label="Cell image (optional)" accept={imageAccept} name={value.image?.name || (value.image ? "Uploaded image" : undefined)} url={value.image?.url}
               upload={uploadOriginalImage} onUploaded={(media) => {
                 const current = latest.current.block;

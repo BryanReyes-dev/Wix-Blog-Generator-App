@@ -1,10 +1,7 @@
-import { useEffect, useReducer, useRef, useState, type FormEvent } from "react";
-import { apiFetch, appUrl } from "../../../../../lib/client/api";
+import { useReducer, useState, type FormEvent } from "react";
+import { apiFetch } from "../../../../../lib/client/api";
 import { addGeneratedBlocks, articleBodyToDocument, articleBodyToDocumentWithMedia, articleDocumentToPlainText, articleDocumentToRichContent } from "../../../../../lib/article-document";
 import { createWixDraftPayload } from "../../../../../lib/wix-draft-payload";
-import { createPreviewContent } from "../../../../../lib/preview-content";
-import { toStoredPreview } from "../../../../../lib/preview-storage";
-import { openPreview } from "../lib/open-preview";
 import { uploadOriginalImage } from "../lib/article-media-upload";
 import { articleDocumentReducer, type ArticleDocumentAction } from "./article-document-reducer";
 import ArticleEditor from "./ArticleEditor";
@@ -79,18 +76,6 @@ const ArticleReview = ({ review, identity, reportStatus }: Props) => {
   const [saved, setSaved] = useState(false);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
-  const previewSession = useRef<ReturnType<typeof openPreview> | null>(null);
-
-  useEffect(() => () => previewSession.current?.dispose(), []);
-  useEffect(() => {
-    if (!previewSession.current) return;
-    try {
-      previewSession.current.update(toStoredPreview(createPreviewContent(document, title, metaDescription, review.sources)));
-    } catch {
-      // Keep the last valid preview while a block is incomplete.
-    }
-  }, [document, title, metaDescription, review.sources]);
-
   const handleDocumentAction = (action: ArticleDocumentAction) => {
     dispatchDocument(action);
     setSaved(false);
@@ -198,17 +183,6 @@ const ArticleReview = ({ review, identity, reportStatus }: Props) => {
   };
 
   const sources: SourceLink[] = review.sources.map(({ id, title: sourceTitle, url }) => ({ id, title: sourceTitle, url }));
-  const handlePreview = () => {
-    try {
-      const snapshot = toStoredPreview(createPreviewContent(document, title, metaDescription, sources));
-      const session = openPreview(appUrl("/preview"), snapshot);
-      previewSession.current?.dispose();
-      previewSession.current = session;
-    } catch (error) {
-      reportStatus(error instanceof Error ? error.message : "Complete the article blocks before previewing.", "error");
-    }
-  };
-
   return (
     <section aria-label="Editorial workspace" className="grid min-w-0 gap-4">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -232,7 +206,7 @@ const ArticleReview = ({ review, identity, reportStatus }: Props) => {
         </label>
       </div>
 
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(340px,0.95fr)]">
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(280px,1fr)_minmax(0,3fr)]">
         <div className="min-w-0">
           <ArticleEditor
             value={document}
@@ -292,7 +266,6 @@ const ArticleReview = ({ review, identity, reportStatus }: Props) => {
           <button type="submit" className={PRIMARY} title="Save unpublished Wix draft" disabled={saving || saved}>
             <EditorIcon name="save" size={17}/>{saving ? "Saving draft…" : saved ? "Draft saved" : "Create unpublished draft"}
           </button>
-          <button type="button" className={BUTTON} title="Open full preview in new tab" disabled={saving} onClick={handlePreview}>Open preview</button>
         </div>
       </form>
     </section>

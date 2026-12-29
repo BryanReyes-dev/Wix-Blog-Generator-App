@@ -3,7 +3,7 @@ import type { ArticleAppearance, ArticleBlock, ArticleDocument } from "../../../
 export type ArticleDocumentAction =
   | { type: "replace"; document: ArticleDocument }
   | { type: "update_appearance"; appearance: Partial<ArticleAppearance> }
-  | { type: "add_block"; block: ArticleBlock }
+  | { type: "add_block"; block: ArticleBlock; index?: number }
   | { type: "update_block"; index: number; block: ArticleBlock }
   | { type: "remove_block"; index: number }
   | { type: "move_block"; from: number; to: number };
@@ -20,11 +20,13 @@ export function articleDocumentReducer(
         ...state,
         appearance: { ...state.appearance, ...action.appearance },
       };
-    case "add_block":
+    case "add_block": {
+      const index = Math.max(0, Math.min(action.index ?? state.blocks.length, state.blocks.length));
       return {
         ...state,
-        blocks: [...state.blocks, action.block],
+        blocks: [...state.blocks.slice(0, index), action.block, ...state.blocks.slice(index)],
       };
+    }
     case "update_block": {
       if (action.index < 0 || action.index >= state.blocks.length) return state;
       const blocks = state.blocks.slice();

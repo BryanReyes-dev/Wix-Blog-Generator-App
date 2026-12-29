@@ -8,7 +8,6 @@ export const generatedBlockSchema = z.union([
   z.object({ type: z.literal("button"), text, url: text }).strict(),
   z.object({ type: z.literal("faq"), items: z.array(z.object({ question: text, answer: text }).strict()) }).strict(),
   z.object({ type: z.literal("table"), rows: z.array(z.array(text)) }).strict(),
-  z.object({ type: z.literal("html"), content: text }).strict(),
   z.object({ type: z.literal("image"), referenceId: text, altText: text }).strict(),
   z.object({ type: z.literal("video"), referenceId: text }).strict(),
   z.object({ type: z.literal("audio"), referenceId: text }).strict(),
@@ -19,12 +18,11 @@ export type RecordingAsset = {
   referenceId: string; kind: "video" | "audio"; id: string; url: string; name: string;
   width?: number; height?: number; durationSeconds?: number;
 };
-export const REQUIRED_BLOCKS = ["ordered_list", "divider", "button", "faq", "table", "html"] as const;
+export const REQUIRED_BLOCKS = ["ordered_list", "divider", "button", "faq", "table"] as const;
 
 type BlockContext = { title: string; introduction: string; sections: Array<{ heading: string; body: string }> };
 const recordValue = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export const normalizeGeneratedBlocks = (
   value: unknown, references: Array<{ id: string; name?: string; kind?: MediaKind }>, article: BlockContext,
@@ -40,7 +38,6 @@ export const normalizeGeneratedBlocks = (
     { type: "button", text: "Learn more", url: "https://example.com" },
     { type: "faq", items: [{ question: first?.heading ?? article.title, answer: (first?.body ?? article.introduction).slice(0, 5000) }] },
     { type: "table", rows: [["Section", "Summary"], ...article.sections.map((section) => [section.heading.slice(0, 120), section.body.slice(0, 300)])] },
-    { type: "html", content: "<p>" + escapeHtml(article.introduction.slice(0, 1000)) + "</p>" },
     ...(images[0] ? [{ type: "image" as const, referenceId: images[0].id, altText: images[0].name ?? "Article image" },
       { type: "gallery" as const, referenceIds: images.map((image) => image.id) }] : []),
     ...(video ? [{ type: "video" as const, referenceId: video.id }] : []),
@@ -50,24 +47,15 @@ export const normalizeGeneratedBlocks = (
   let repaired = 0;
   const fields: Record<GeneratedBlock["type"], string[]> = {
     ordered_list: ["items"], divider: [], button: ["text", "url"], faq: ["items"], table: ["rows"],
-    html: ["content"], image: ["referenceId", "altText"], video: ["referenceId"], audio: ["referenceId"], gallery: ["referenceIds"],
+    image: ["referenceId", "altText"], video: ["referenceId"], audio: ["referenceId"], gallery: ["referenceIds"],
   };
   for (const raw of Array.isArray(value) ? value.slice(0, 30) : []) {
     const item = recordValue(raw);
-    const normalizedType = item.type === "HTML" ? "html" : item.type;
+    const normalizedType = item.type;
     if (typeof normalizedType !== "string" || !Object.hasOwn(fields, normalizedType)) { repaired++; continue; }
     const type = normalizedType as GeneratedBlock["type"];
     const cleaned: Record<string, unknown> = { type };
     for (const key of fields[type]) if (item[key] !== undefined) cleaned[key] = item[key];
-    if (type === "html") {
-      const htmlData = recordValue(item.htmlData);
-      const content = [item.content, item.html, htmlData.html].find((value) => typeof value === "string" && value.trim());
-      if (typeof content === "string") {
-        const fenced = /^\s*```(?:html)?\s*\n([\s\S]*?)\n```\s*$/i.exec(content);
-        const markup = fenced?.[1] ?? content;
-        cleaned.content = /<[a-z][\s\S]*>/i.test(markup) ? markup : "<p>" + escapeHtml(markup) + "</p>";
-      }
-    }
     if (type === "faq" && Array.isArray(cleaned.items)) cleaned.items = cleaned.items.map((entry) => {
       const item = recordValue(entry);
       return { question: item.question, answer: item.answer };
@@ -117,7 +105,6 @@ export const validateGeneratedBlocks = (value: unknown, references: Array<{ id: 
       try { url = new URL(block.url); } catch { throw new Error("A generated button URL is invalid."); }
       if (!["https:", "http:"].includes(url.protocol) || !block.text.trim() || block.text.length > 1000) throw new Error("A generated button is invalid.");
     }
-    if (block.type === "html" && (!block.content.trim() || block.content.length > 20000)) throw new Error("A generated HTML block is invalid.");
   }
   return blocks;
 };

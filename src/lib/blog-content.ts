@@ -1,5 +1,6 @@
 import { ARTICLE_MEDIA_LAYOUTS, ARTICLE_SECTION_LAYOUTS, DEFAULT_ARTICLE_DESIGN, getArticleTemplate, parseArticleDesign, type ArticleDesignSettings, type ArticleSectionLayout } from "./article-layout.ts";
 import { validateGeneratedBlocks, type GeneratedBlock } from "./generated-blocks.ts";
+import { fittedImageContainer } from "./ricos-image-layout.ts";
 export const BLOG_TITLE_MAX_LENGTH = 200;
 export const BLOG_EXCERPT_MAX_LENGTH = 500;
 export const BLOG_BODY_MAX_LENGTH = 30_000;
@@ -73,7 +74,7 @@ type RichTextNode = {
   paragraphData?: { textStyle: { textAlignment: 'AUTO' } };
   headingData?: { level: number; textStyle: { textAlignment: 'AUTO' } };
   imageData?: {
-    containerData: { width: { size: 'CONTENT' }; alignment: 'CENTER' };
+    containerData: ReturnType<typeof fittedImageContainer>;
     image: { src: { id: string }; width: number; height: number };
     altText: string;
   };
@@ -460,10 +461,11 @@ function mediaRichNode(
   const containerData = { width: { size: 'CONTENT' }, alignment: 'CENTER' } as const;
 
   if (asset.kind === 'image') {
+    const dimensions = { width: asset.width ?? 1600, height: asset.height ?? 1000 };
     const imageNode: RichTextNode = {
       type: 'IMAGE',
       nodes: caption && placement?.layout !== 'split-left' && placement?.layout !== 'split-right' ? [{ type: 'CAPTION', nodes: [textNode(caption)] }] : [],
-      imageData: { containerData, image: { src: { id: asset.fileId }, width: asset.width ?? 1600, height: asset.height ?? 1000 }, altText },
+      imageData: { containerData: fittedImageContainer(dimensions), image: { src: { id: asset.fileId }, ...dimensions }, altText },
     };
     if (placement?.layout === 'split-left' || placement?.layout === 'split-right') {
       const note = placement.layoutText?.trim() || caption;

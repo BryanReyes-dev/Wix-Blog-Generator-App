@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { VideoData, TableData, TableCellData, CollapsibleListData, ButtonData, AudioData, GalleryData, HTMLData, ImageData } from "@wix/auto_sdk_blog_draft-posts";
+import { fittedImageContainer } from "./ricos-image-layout.ts";
 
 const short = z.string().max(1000);
 const dimension = z.number().int().min(1).max(20000);
@@ -25,7 +26,8 @@ export const extendedBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("video"), mediaId: short, duration: z.number().min(0), thumbnailId: short, width: dimension, height: dimension,
     autoPlay: z.boolean().optional(), url: short.optional(), name: short.optional(), thumbnailUrl: short.optional(), thumbnailName: short.optional() }),
   z.object({ type: z.literal("audio"), mediaId: short, name: short, authorName: short, disableDownload: z.boolean(), url: short.optional() }),
-  z.object({ type: z.literal("gallery"), items: z.array(mediaImage).min(1).max(30), columns: z.number().int().min(1).max(6) }),
+  z.object({ type: z.literal("gallery"), items: z.array(mediaImage).min(1).max(30), columns: z.number().int().min(1).max(6),
+    layout: z.enum(["GRID", "MASONRY", "SLIDER"]).optional() }),
   z.object({ type: z.literal("table"), rows: z.array(z.array(z.union([z.string().max(2000), cell])).min(1).max(10)).min(1).max(30),
     backgroundColor: color.optional(), borderColor: color.optional(), borderWidth: z.number().min(0).max(20).optional() }),
   z.object({ type: z.literal("html"), source: z.enum(["HTML", "URL"]), content: z.string().max(20000), width: dimension, height: dimension }),
@@ -98,7 +100,7 @@ export const extendedToRicos = (block: ExtendedBlock, textParagraph: TextParagra
     case "audio": return { type: "AUDIO", nodes: [], audioData: { containerData, audio: { src: { id: block.mediaId } }, name: block.name, authorName: block.authorName, disableDownload: block.disableDownload } satisfies AudioData };
     case "gallery": return { type: "GALLERY", galleryData: { containerData, items: block.items.map((item) => ({
       image: { media: { src: { id: item.mediaId }, width: item.width, height: item.height } }, altText: item.altText,
-    })), options: { layout: { type: "GRID", numberOfColumns: block.columns }, item: { ratio: 1, crop: "FILL" } } } satisfies GalleryData };
+    })), options: { layout: { type: block.layout ?? "GRID", numberOfColumns: block.columns }, item: { ratio: 1, crop: "FILL" } } } satisfies GalleryData };
     case "table": {
       const tableData = { dimensions: { colsWidthRatio: block.rows[0]?.map(() => 100 / (block.rows[0]?.length || 1)) } } satisfies TableData;
       return { type: "TABLE", nodes: block.rows.map((row) => ({ type: "TABLE_ROW", nodes: row.map((raw) => {
@@ -110,7 +112,7 @@ export const extendedToRicos = (block: ExtendedBlock, textParagraph: TextParagra
         return { type: "TABLE_CELL", tableCellData, nodes: [
           textParagraph(value.text, value.alignment),
           ...(image ? [{ type: "IMAGE", imageData: { image: { src: { id: image.mediaId }, width: image.width, height: image.height },
-            altText: image.altText, containerData } satisfies ImageData }] : []),
+            altText: image.altText, containerData: fittedImageContainer(image) } satisfies ImageData }] : []),
         ] };
       }) })), tableData };
     }
