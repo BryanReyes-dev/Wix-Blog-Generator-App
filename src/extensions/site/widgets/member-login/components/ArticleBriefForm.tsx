@@ -69,7 +69,7 @@ export default function ArticleBriefForm({
       <Card className="min-w-0">
         <SectionHeading
           title="Article brief"
-          description="Your preferences are remembered for this Wix member account in this browser."
+          description="Text preferences are saved for this member in this browser."
         />
 
         <form onSubmit={onGenerate} className="grid min-w-0 gap-4">
@@ -154,7 +154,7 @@ export default function ArticleBriefForm({
               </Button>
             </div>
             <small className="break-words text-xs leading-5 text-[var(--text-soft)]">
-              Add up to five public web pages. You can tell the model what to focus on for each link.
+              Add up to five public pages. Add a focus note to guide the article.
             </small>
             <div className="grid min-w-0 gap-3">
               {researchLinks.length === 0 ? (
@@ -182,20 +182,21 @@ export default function ArticleBriefForm({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isPreparingMedia || mediaReferences.length >= MAX_MEDIA_FILES}
-                aria-label="Add image or video reference files"
+                aria-label="Add media reference files"
+                title="Choose media reference files"
               >
                 {isPreparingMedia ? "Preparing…" : "+ Add files"}
               </Button>
             </div>
             <small className="break-words text-xs leading-5 text-[var(--text-soft)]">
-              PNG, JPG/JPEG, WebP, GIF, MP4, MOV, or WebM. Images are resized for AI analysis; videos contribute up to three sampled frames each. Video audio is not analyzed. Reference files are not automatically embedded in the saved blog post.
+              Add up to four JPG, PNG, WebP, GIF, MP4, MOV, WebM, or audio files. Images and video frames guide generation. Audio is not analyzed. Uploaded media can be placed in the article.
             </small>
             <input
               ref={fileInputRef}
               type="file"
               multiple
-              accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.mov,.webm,image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm"
-              aria-label="Choose images or videos"
+              accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.mov,.webm,.mp3,.wav,.m4a,.aac,.flac,image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm,audio/*"
+              aria-label="Choose images, videos, or audio"
               onChange={handleFilesChange}
               className="sr-only"
               tabIndex={-1}
@@ -216,7 +217,7 @@ export default function ArticleBriefForm({
             </div>
           </div>
 
-          <Button variant="primary" type="submit" disabled={isGenerating || isPreparingMedia} className="w-full sm:w-fit">
+          <Button variant="primary" type="submit" title="Generate an editable article" disabled={isGenerating || isPreparingMedia} className="w-full sm:w-fit">
             {isGenerating ? "Generating…" : "Generate article"}
           </Button>
         </form>
@@ -226,8 +227,8 @@ export default function ArticleBriefForm({
         <SectionHeading title="Workflow tips" />
         <ul className="m-0 grid list-disc gap-3 pl-5 text-[13px] leading-6 text-[var(--text-muted)]">
           <li>Add a short focus note to a link when you want one specific fact or angle emphasized.</li>
-          <li>Use image references for visual context and video references for sampled frames.</li>
-          <li>Your selected files stay in memory for this session; text settings are saved per member.</li>
+          <li>Images and video frames guide generation. Audio content is not analyzed.</li>
+          <li>Media selections reset when you leave. Uploaded files may remain in Wix Media Manager.</li>
           <li>Generation does not create a post. You decide when to save an unpublished draft.</li>
         </ul>
       </Card>

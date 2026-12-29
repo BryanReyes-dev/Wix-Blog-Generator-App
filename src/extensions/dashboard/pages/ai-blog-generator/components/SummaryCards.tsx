@@ -25,11 +25,11 @@ export default function SummaryCards({
       <article className={styles.statusCard}>
         <div className={styles.cardTopline}>
           <span className={styles.statusDot + " " + styles.statusReady} aria-hidden="true" />
-          <span className={styles.statusLabel}>Prototype available</span>
+          <span className={styles.statusLabel}>Wix sign-in</span>
         </div>
         <h3 className={styles.cardTitle}>Member sign-in</h3>
         <p className={styles.cardCopy}>
-          Wix handles sign-in. The site widget now checks the signed-in member’s workflow approval on the backend.
+          Wix handles sign-in. The widget checks workflow approval before showing the editor.
         </p>
       </article>
 

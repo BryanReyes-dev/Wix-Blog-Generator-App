@@ -1,4 +1,5 @@
 import { ARTICLE_MEDIA_LAYOUTS, ARTICLE_SECTION_LAYOUTS, DEFAULT_ARTICLE_DESIGN, getArticleTemplate, parseArticleDesign, type ArticleDesignSettings, type ArticleSectionLayout } from "./article-layout.ts";
+import { validateGeneratedBlocks, type GeneratedBlock } from "./generated-blocks.ts";
 export const BLOG_TITLE_MAX_LENGTH = 200;
 export const BLOG_EXCERPT_MAX_LENGTH = 500;
 export const BLOG_BODY_MAX_LENGTH = 30_000;
@@ -29,6 +30,7 @@ export type ArticleSection = {
 export type MediaPlacement = import("./media-reference-types").MediaPlacement;
 
 export type GeneratedArticle = {
+  blocks?: GeneratedBlock[];
   title: string;
   introduction: string;
   sections: ArticleSection[];
@@ -158,11 +160,7 @@ export function parseBlogBrief(value: unknown): BlogBrief {
   };
 }
 
-export function parseGeneratedArticle(
-  value: unknown,
-  mediaReferences: Array<{ id: string; name: string; kind?: import('./media-reference-types').MediaKind }> = [],
-  design: import('./article-layout').ArticleDesignSettings = DEFAULT_ARTICLE_DESIGN,
-): GeneratedArticle {
+export const parseGeneratedArticle = (value: unknown, mediaReferences: Array<{ id: string; name: string; kind?: import('./media-reference-types').MediaKind }> = [], design: import('./article-layout').ArticleDesignSettings = DEFAULT_ARTICLE_DESIGN): GeneratedArticle => {
   const input = record(value);
   if (!Array.isArray(input.sections) || input.sections.length < 2 || input.sections.length > 8) {
     throw new InputValidationError('The generated article must contain between 2 and 8 sections.');
@@ -192,6 +190,13 @@ export function parseGeneratedArticle(
     metaDescription: requiredText(input.metaDescription, 'Meta description', BLOG_EXCERPT_MAX_LENGTH),
     seoKeywords: keywordList(input.seoKeywords, 'SEO keyword'),
   };
+  if (input.blocks !== undefined) {
+    try {
+      article.blocks = validateGeneratedBlocks(input.blocks, mediaReferences);
+    } catch (error) {
+      throw new InputValidationError(error instanceof Error ? error.message : 'Generated blocks are invalid.');
+    }
+  }
 
   if (mediaReferences.length > 0) {
     const supplied = Array.isArray(input.mediaPlacements) ? input.mediaPlacements : [];
@@ -249,7 +254,7 @@ export function parseGeneratedArticle(
   }
 
   return article;
-}
+};
 
 export function articleToEditableBody(article: GeneratedArticle): string {
   return [

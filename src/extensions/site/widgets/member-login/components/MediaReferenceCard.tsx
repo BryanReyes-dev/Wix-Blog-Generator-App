@@ -8,22 +8,22 @@ type Props = {
   onRemove: (id: string) => void;
 };
 
-export default function MediaReferenceCard({ reference, onNoteChange, onRemove }: Props) {
+const MediaReferenceCard = ({ reference, onNoteChange, onRemove }: Props) => {
   return (
     <Card className="min-w-0">
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:grid-cols-[82px_minmax(0,1fr)_auto]">
-        <img
+        {reference.frames[0] ? <img
           src={reference.frames[0]?.dataUrl ?? ""}
           alt={reference.name + " preview"}
           className="col-span-2 h-28 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] object-cover sm:col-span-1 sm:h-[72px] sm:w-[82px]"
-        />
+        /> : <span className="text-xs">Audio</span>}
         <div className="grid min-w-0 gap-2 sm:col-span-1">
           <div className="grid min-w-0 gap-1">
             <strong className="break-words text-[13px] text-[var(--text)]">{reference.name}</strong>
             <small className="break-words text-xs leading-5 text-[var(--text-soft)]">
               {(reference.kind === "video"
-                ? "Video · " + reference.frames.length + " sampled frames · visual context only"
-                : "Image · Original uploaded to Wix Media Manager for article placement") +
+                ? "Video · " + reference.frames.length + " sampled frames · uploaded for article placement"
+                : reference.kind === "audio" ? "Audio · uploaded for article placement" : "Image · Original uploaded to Wix Media Manager for article placement") +
                 " · " + formatBytes(reference.originalBytes)}
             </small>
           </div>
@@ -50,4 +50,6 @@ export default function MediaReferenceCard({ reference, onNoteChange, onRemove }
       </div>
     </Card>
   );
-}
+};
+
+export default MediaReferenceCard;

@@ -16,10 +16,10 @@ export default function CreditsPanel({ credits, loading, error, onRefresh }: Pro
           <p className={styles.eyebrow}>WIX ACCOUNT</p>
           <h3 id="credits-heading" className={styles.panelTitle}>Available AI credits</h3>
           <p className={styles.panelCopy}>
-            Retrieved from Wix’s AI Credits API. The returned wallet scope is shown so account-wide credits are not mislabeled as site-only credits.
+            The balance shows the Wix wallet scope, either site or account.
           </p>
         </div>
-        <button className={styles.secondaryButton} type="button" onClick={onRefresh} disabled={loading}>
+        <button className={styles.secondaryButton} type="button" title="Refresh Wix credit balance" onClick={onRefresh} disabled={loading}>
           {loading ? "Refreshing…" : "Refresh credits"}
         </button>
       </div>
@@ -32,7 +32,7 @@ export default function CreditsPanel({ credits, loading, error, onRefresh }: Pro
         <div className={styles.errorNotice} role="alert">
           <strong>Credit balance unavailable</strong>
           <p>{error}</p>
-          <p>Confirm the AI Credits API permission in Wix Developer Center. The app will not substitute a fabricated zero balance.</p>
+          <p>Check the AI Credits API permission in Wix Developer Center.</p>
         </div>
       ) : null}
 

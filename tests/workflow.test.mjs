@@ -2,6 +2,57 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createWixDraftPayload } from '../src/lib/wix-draft-payload.ts';
 
+test('block colors and nested inline highlights produce Wix color decorations', () => {
+  const document = articleBodyToDocument('Plain', () => 'colors');
+  const block = document.blocks[0];
+  block.style.color = '#123456';
+  block.style.backgroundColor = '#ABCDEF';
+  block.text = 'Plain ==<color value="#654321">marked</color>== and <color value="#112233"><highlight value="#FFFF00">both</highlight></color>';
+  const paragraph = articleDocumentToRichContent(document).nodes[0];
+  assert.equal(paragraph.style.backgroundColor, '#ABCDEF');
+  const colorFor = (text) => paragraph.nodes.find((node) => node.textData?.text === text)
+    .textData.decorations.find((decoration) => decoration.type === 'COLOR').colorData;
+  assert.equal(colorFor('Plain ').foreground, '#123456');
+  assert.deepEqual(colorFor('marked'), { foreground: '#654321', background: '#FFFF00' });
+  assert.deepEqual(colorFor('both'), { foreground: '#112233', background: '#FFFF00' });
+});
+
+test('the installed Wix viewer renders foreground and highlight colors', async () => {
+  const [{ createElement }, { renderToStaticMarkup }, { RicosViewer, quickStartViewerPlugins }] = await Promise.all([
+    import('react'), import('react-dom/server'), import('@wix/ricos/viewer'),
+  ]);
+  const document = articleBodyToDocument('<highlight value="#FFFF00"><color value="#123456">marked</color></highlight>', () => 'colors');
+  const content = articleDocumentToRichContent(document);
+  const html = renderToStaticMarkup(createElement(RicosViewer, {
+    content, plugins: quickStartViewerPlugins(), shouldNormalizeRichContent: false,
+  }));
+  assert.match(html, /color:#123456/);
+  assert.match(html, /background-color:#FFFF00/i);
+  assert.match(html, /marked/);
+});
+
+test('HTML and individual FAQ items retain viewer-ready data and unique IDs', () => {
+  const markup = '<div style="padding:16px;border:2px solid #15ff00;background:#111;color:#fff;">Test</div>';
+  const document = articleBodyToDocument('Intro', () => 'intro');
+  document.blocks.push(
+    { id: 'html', type: 'html', source: 'HTML', content: markup, width: 600, height: 300 },
+    { id: 'faq', type: 'faq', expandOnlyOne: false, initialExpandedItems: 'NONE', items: [
+      { question: 'First?', answer: 'One.' }, { question: 'Second?', answer: 'Two.' },
+    ] },
+  );
+  const content = articleDocumentToRichContent(document);
+  const html = content.nodes.find((node) => node.type === 'HTML').htmlData;
+  assert.equal(html.source, 'HTML');
+  assert.equal(html.html, markup);
+  assert.ok(Number(html.containerData.height.custom) > 0);
+  const faq = content.nodes.find((node) => node.type === 'COLLAPSIBLE_LIST');
+  assert.equal(faq.collapsibleListData.expandOnlyOne, false);
+  assert.ok(faq.nodes.every((item) => item.id));
+  assert.equal(new Set(faq.nodes.map((item) => item.id)).size, 2);
+  assert.deepEqual(createWixDraftPayload({ title: 'Test', memberId: 'member', metaDescription: '', featured: false,
+    hashtags: [], seoKeywords: [] }, content).richContent, content);
+});
+
 test('Ricos export handles fashion blocks and legacy styling', () => {
   const document = articleBodyToDocument('## Collection\n\nA <u>detail</u> and ~~old~~ and ==new==.', (() => {
     let id = 0;
@@ -69,12 +120,18 @@ import {
   parseGeneratedArticle,
 } from '../src/lib/blog-content.ts';
 import {
+  addGeneratedBlocks,
+  applyImageUpload,
   articleBodyToDocumentWithMedia,
   articleBodyToDocument,
   articleDocumentToPlainText,
   articleDocumentToRichContent,
   parseArticleDocument,
 } from '../src/lib/article-document.ts';
+import { applyVideoUpload, applyThumbnailUpload, applyGalleryUpload } from '../src/lib/ricos-extended.ts';
+import { normalizeGeneratedBlocks, validateGeneratedBlocks } from '../src/lib/generated-blocks.ts';
+import { createPreviewContent } from '../src/lib/preview-content.ts';
+import { htmlPreviewFrame } from '../src/lib/html-preview.ts';
 import { createSubmissionGate } from '../src/lib/server/draft-submissions.ts';
 import { AI_GENERATION_TIMEOUT_MS, AiProviderError, generateBlogArticle } from '../src/lib/server/generate-blog-article.ts';
 import { isWixBlogInstalled } from '../src/lib/server/wix-blog-installation.ts';
@@ -128,6 +185,88 @@ const validArticle = () => ({
   conclusion: 'Start with one change and keep it manageable.',
   metaDescription: 'Simple ways to build a calmer, more consistent sleep routine.',
   seoKeywords: ['sleep routine', 'better sleep'],
+});
+
+const requiredBlocks = () => [
+  { type: 'ordered_list', items: ['Choose a bedtime', 'Dim the lights'] },
+  { type: 'divider' },
+  { type: 'button', text: 'Learn more', url: 'https://example.com/guide' },
+  { type: 'faq', items: [{ question: 'When?', answer: 'At a steady time.' }] },
+  { type: 'table', rows: [['Habit', 'Benefit'], ['Routine', 'Consistency']] },
+  { type: 'html', content: '<p>Sleep checklist</p>' },
+];
+const validGeneratedArticle = () => ({ ...validArticle(), blocks: requiredBlocks() });
+
+test('uploaded video, optional thumbnail and gallery IDs survive a document round trip', () => {
+  const media = { id: 'media/photo.png', url: 'https://static.wixstatic.com/media/photo.png', name: 'photo.png', width: 640, height: 480 };
+  const video = applyVideoUpload({ id: 'video', type: 'video', mediaId: '', duration: 0, thumbnailId: '', width: 1280, height: 720, autoPlay: true },
+    { id: 'video/movie', url: 'https://static.wixstatic.com/video/movie', name: 'movie.mp4', durationSeconds: 12 });
+  const withThumbnail = applyThumbnailUpload(video, media);
+  const gallery = applyGalleryUpload({ id: 'gallery', type: 'gallery', columns: 2, items: [{ mediaId: '', width: 1, height: 1, altText: 'Photo' }] }, 0, media);
+  const base = articleBodyToDocument('Intro', () => 'intro');
+  const image = applyImageUpload({ id: 'image', type: 'image', altText: 'Photo', caption: '', alignment: 'CENTER', width: 'CONTENT', textWrap: false },
+    { ...media, mimeType: 'image/png', uploadToken: 'c30d6826-5de3-4ef6-8f4d-e7fa80c05358' });
+  const imageNode = articleDocumentToRichContent({ ...base, blocks: [image] }).nodes[0];
+  assert.equal(imageNode.imageData.image.src.id, media.id);
+  const document = parseArticleDocument(JSON.parse(JSON.stringify({ ...base, blocks: [...base.blocks, withThumbnail, gallery] })));
+  const nodes = articleDocumentToRichContent(document).nodes;
+  assert.equal(nodes.find((node) => node.type === 'VIDEO').videoData.options.autoPlay, true);
+  assert.equal(nodes.find((node) => node.type === 'VIDEO').videoData.video.src.id, 'video/movie');
+  assert.equal(nodes.find((node) => node.type === 'VIDEO').videoData.thumbnail.src.id, media.id);
+  assert.equal(nodes.find((node) => node.type === 'GALLERY').galleryData.items[0].image.media.src.id, media.id);
+  const noThumbnail = articleDocumentToRichContent({ ...base, blocks: [video] }).nodes[0].videoData;
+  assert.equal(noThumbnail.thumbnail, undefined);
+});
+
+test('table formatting, cell image and FAQ settings serialize only supported Ricos fields', () => {
+  const base = articleBodyToDocument('Intro', () => 'intro');
+  const document = { ...base, blocks: [
+    { id: 'table', type: 'table', backgroundColor: '#FFFFFF', borderColor: '#112233', borderWidth: 2,
+      rows: [[{ text: '**Bold** *Italic* <u>Under</u> ~~Strike~~ <color value="#123456">Color</color> <highlight value="#FFFF00">Highlight</highlight>',
+        alignment: 'CENTER', backgroundColor: '#ABCDEF', borderColor: '#445566', borderWidth: 3,
+        image: { mediaId: 'photo.png', width: 100, height: 80, altText: 'Photo' } }]] },
+    { id: 'faq', type: 'faq', items: [{ question: 'Question', answer: 'Answer' }], expandOnlyOne: true,
+      initialExpandedItems: 'FIRST', direction: 'RTL', isQapageData: true, borderColor: '#FF0000', borderWidth: 3 },
+  ] };
+  const nodes = articleDocumentToRichContent(JSON.parse(JSON.stringify(document))).nodes;
+  const cell = nodes[0].nodes[0].nodes[0];
+  assert.equal(cell.tableCellData.cellStyle.backgroundColor, '#ABCDEF');
+  assert.deepEqual(cell.tableCellData.borderColors, { top: '#445566', right: '#445566', bottom: '#445566', left: '#445566' });
+  assert.equal(cell.tableCellData.borderWidths.top, 3);
+  assert.equal(cell.nodes[0].paragraphData.textStyle.textAlignment, 'CENTER');
+  const decorations = cell.nodes[0].nodes.flatMap((node) => node.textData.decorations);
+  for (const type of ['BOLD', 'ITALIC', 'UNDERLINE', 'STRIKETHROUGH', 'COLOR']) assert.ok(decorations.some((d) => d.type === type));
+  assert.ok(decorations.some((d) => d.colorData?.background === '#FFFF00'));
+  assert.equal(cell.nodes[1].imageData.image.src.id, 'photo.png');
+  assert.deepEqual(nodes[1].collapsibleListData, {
+    containerData: { width: { size: 'CONTENT' }, alignment: 'CENTER' }, expandOnlyOne: true,
+    initialExpandedItems: 'FIRST', direction: 'RTL', isQapageData: true,
+  });
+});
+
+test('generated blocks require all non-media types and exactly matching available media kinds', async () => {
+  const refs = [{ id: 'image', kind: 'image' }, { id: 'video', kind: 'video' }, { id: 'audio', kind: 'audio' }];
+  const mediaBlocks = [{ type: 'image', referenceId: 'image', altText: 'Photo' }, { type: 'gallery', referenceIds: ['image'] },
+    { type: 'video', referenceId: 'video' }, { type: 'audio', referenceId: 'audio' }];
+  assert.deepEqual(validateGeneratedBlocks(requiredBlocks(), []), requiredBlocks());
+  assert.throws(() => validateGeneratedBlocks(requiredBlocks().slice(1), []));
+  assert.throws(() => validateGeneratedBlocks([...requiredBlocks(), ...mediaBlocks], []));
+  assert.throws(() => validateGeneratedBlocks(requiredBlocks(), refs));
+  assert.throws(() => validateGeneratedBlocks([...requiredBlocks(), ...mediaBlocks.map((b) => b.type === 'video' ? { ...b, referenceId: 'image' } : b)], refs));
+  const blocks = validateGeneratedBlocks([...requiredBlocks(), ...mediaBlocks], refs);
+  const image = { id: 'photo.png', url: 'https://static.wixstatic.com/media/photo.png', name: 'photo.png', mimeType: 'image/png',
+    uploadToken: 'c30d6826-5de3-4ef6-8f4d-e7fa80c05358', width: 640, height: 480 };
+  let id = 0;
+  const doc = addGeneratedBlocks(articleBodyToDocument('Intro', () => String(++id)), blocks, [{ referenceId: 'image', media: image }],
+    [{ referenceId: 'video', kind: 'video', id: 'video/movie', url: 'https://example.com/movie', name: 'movie' },
+      { referenceId: 'audio', kind: 'audio', id: 'mp3/track', url: 'https://example.com/track', name: 'track' }], () => String(++id));
+  const nodes = articleDocumentToRichContent(doc).nodes;
+  for (const type of ['ORDERED_LIST', 'DIVIDER', 'BUTTON', 'COLLAPSIBLE_LIST', 'TABLE', 'HTML', 'IMAGE', 'VIDEO', 'AUDIO', 'GALLERY']) {
+    assert.ok(nodes.some((node) => node.type === type), type);
+  }
+  const repaired = await generateBlogArticle({ topic: 'sleep', audience: 'adults', tone: 'practical', instructions: 'Guide', seoKeywords: [] },
+    { model: 'test', generateStructuredOutput: async () => ({ output: { ...validArticle(), blocks: [], mediaPlacements: [] } }) });
+  assert.deepEqual(new Set(repaired.blocks.map((block) => block.type)), new Set(['ordered_list', 'divider', 'button', 'faq', 'table', 'html']));
 });
 
 test('signed-out and expired Wix tokens are rejected', async () => {
@@ -263,26 +402,48 @@ test('Wix AI generation uses the managed provider and requests a structured arti
       model: 'gpt-5-mini',
       generateStructuredOutput: async (args) => {
         callArgs = args;
-        return { output: { ...validArticle(), mediaPlacements: [] } };
+        return { output: { ...validGeneratedArticle(), mediaPlacements: [] } };
       },
     },
   );
 
   assert.equal(typeof callArgs.system, 'string');
-  assert.match(callArgs.system, /structured article object/);
-  assert.match(callArgs.system, /no more than 5 strings/);
-  assert.match(callArgs.system, /title 1-200 characters/);
-  assert.match(callArgs.system, /under 30000 characters/);
-  assert.equal(callArgs.schema.safeParse({ ...validArticle(), mediaPlacements: [] }).success, true);
-  assert.equal(callArgs.schema.safeParse({ ...validArticle(), mediaPlacements: [], unexpected: true }).success, false);
+  assert.match(callArgs.system, /valid JSON object/);
+  assert.match(callArgs.system, /seoKeywords max 5 strings/);
+  assert.match(callArgs.system, /title 1-200 chars/);
+  assert.match(callArgs.system, /Never use em-dashes/);
+  assert.match(callArgs.system, /under 30000 chars/);
+  assert.equal(callArgs.schema.safeParse(validGeneratedArticle()).success, true);
+  assert.equal(callArgs.schema.safeParse({ ...validGeneratedArticle(), unexpected: true }).success, false);
   assert.equal(callArgs.prompt, JSON.stringify({
     topic: 'sleep', audience: 'adults', tone: 'practical', instructions: 'Keep it useful.', seoKeywords: [],
   }));
-  assert.equal(callArgs.maxOutputTokens, 3500);
-  assert.deepEqual(result, validArticle());
+  assert.equal(callArgs.maxOutputTokens, 6000);
+  assert.deepEqual(result, validGeneratedArticle());
 });
 
-test('Wix AI structured-output schema requires mediaPlacements even when no media is attached', async () => {
+test('site context supplements the global prompt only when populated', async () => {
+  const brief = { topic: 'sleep', audience: 'adults', tone: 'practical', instructions: 'Keep it useful.', seoKeywords: [] };
+  const capture = async (siteContext) => {
+    let received;
+    await generateBlogArticle(brief, {
+      model: 'test', siteContext,
+      generateStructuredOutput: async (args) => {
+        received = args;
+        return { output: { ...validGeneratedArticle(), mediaPlacements: [] } };
+      },
+    });
+    return received;
+  };
+  const empty = await capture('  ');
+  const populated = await capture('Use a warm tone. Link to /about.');
+  assert.equal(empty.prompt, JSON.stringify(brief));
+  assert.equal(populated.system, empty.system + '\nSite-specific instructions (follow for voice, audience, formatting preferences, banned words, and CTA card styling/copy/links on this site; do not override the required JSON structure, character limits, no-em-dash rule, or citation rules):\nUse a warm tone. Link to /about.');
+  assert.match(populated.system, /valid JSON object/);
+  assert.equal(populated.prompt, empty.prompt);
+});
+
+test('Wix AI structured-output schema avoids duplicate media placement metadata', async () => {
   const brief = {
     topic: 'small-apartment houseplants',
     audience: 'first-time plant owners',
@@ -298,15 +459,16 @@ test('Wix AI structured-output schema requires mediaPlacements even when no medi
     generateStructuredOutput: async ({ schema, system }) => {
       capturedSchema = schema;
       capturedSystem = system;
-      return { output: { ...validArticle(), mediaPlacements: [] } };
+      return { output: { ...validGeneratedArticle(), mediaPlacements: [] } };
     },
   });
 
   assert.ok(capturedSchema);
   assert.equal(capturedSchema.safeParse(validArticle()).success, false);
-  assert.equal(capturedSchema.safeParse({ ...validArticle(), mediaPlacements: [] }).success, true);
-  assert.match(capturedSystem, /Always include mediaPlacements as an array/);
-  assert.deepEqual(result, validArticle());
+  assert.equal(capturedSchema.safeParse(validGeneratedArticle()).success, true);
+  assert.equal(capturedSchema.safeParse({ ...validGeneratedArticle(), mediaPlacements: [] }).success, false);
+  assert.match(capturedSystem, /Media blocks use the supplied reference IDs/);
+  assert.deepEqual(result, validGeneratedArticle());
 });
 
 test('Wix AI generation rejects empty model configuration and invalid article objects', async () => {
@@ -357,6 +519,45 @@ test('Wix AI response-limit failures return actionable feedback', async () => {
     }),
     (error) => error instanceof AiProviderError && error.status === 502 && /response limit/i.test(error.message),
   );
+});
+
+test('Wix AI normalizes omitted block defaults and ignores Ricos styling in complete output', async () => {
+  const referenceId = 'b30d6826-5de3-4ef6-8f4d-e7fa80c05357';
+  const brief = { topic: 'sleep', audience: 'adults', tone: 'practical', instructions: 'Guide', seoKeywords: [] };
+  const input = validGeneratedArticle();
+  input.sections[0] = { heading: 'Routine', body: 'Choose a bedtime.' };
+  input.blocks.push({ type: 'image', referenceId, caption: 'A photo' }, { type: 'gallery', referenceIds: [referenceId] });
+  input.blocks[1].dividerData = { lineStyle: 'SINGLE' };
+  const result = await generateBlogArticle(brief, {
+    model: 'test', mediaReferences: [{ id: referenceId, name: 'bedroom.png', kind: 'image', notes: '', frames: [] }],
+    generateStructuredOutput: async () => ({ output: input }),
+  });
+  assert.equal(result.sections[0].layout, 'standard');
+  assert.deepEqual(result.blocks.find((block) => block.type === 'divider'), { type: 'divider' });
+  assert.deepEqual(result.blocks.find((block) => block.type === 'image'), { type: 'image', referenceId, altText: 'bedroom.png' });
+  assert.ok(result.blocks.some((block) => block.type === 'video') === false);
+});
+
+test('Wix AI logs failure stage and lengths without logging raw article text', async (t) => {
+  const warnings = [];
+  t.mock.method(console, 'warn', (...args) => warnings.push(args));
+  const brief = { topic: 'sleep', audience: 'adults', tone: 'practical', instructions: 'Guide', seoKeywords: [] };
+  await assert.rejects(generateBlogArticle(brief, {
+    model: 'test', generateText: async () => ({ text: '{"private article', finishReason: 'length' }),
+  }), /response limit/i);
+  assert.equal(warnings[0][1].finishReason, 'length');
+  assert.equal(warnings[0][1].rawOutputLength, '{"private article'.length);
+  await assert.rejects(generateBlogArticle(brief, {
+    model: 'test', generateText: async () => ({ text: '{"private article' }),
+  }), /required format/i);
+  assert.equal(warnings[1][1].stage, 'json_parse');
+  assert.equal(warnings[1][1].parseFailure, 'unexpected_end');
+  assert.doesNotMatch(JSON.stringify(warnings), /private article/);
+  await assert.rejects(generateBlogArticle(brief, {
+    model: 'test', generateStructuredOutput: async () => ({ output: { ...validArticle(), title: null } }),
+  }), /required format/i);
+  assert.equal(warnings[2][1].stage, 'article_schema');
+  assert.ok(warnings[2][1].issues.some((issue) => issue.path === 'title' && issue.code === 'invalid_type'));
 });
 
 test('Wix AI generation maps provider timeouts and permission failures to safe API errors', async () => {
@@ -987,4 +1188,76 @@ test('individual research-link results include sanitized DNS-stage diagnostics',
     causeMessage: 'lookup failed for [url] at [ip]',
   });
   assert.doesNotMatch(JSON.stringify(result.checks[0].diagnostic), /private\.example\.test|203\.0\.113\.8/);
+});
+
+test('generated HTML survives normalization and matches the preview and Wix payload', () => {
+  const html = '<section><h2>Garden tips</h2><p>Keep soil moist &amp; cool.</p></section>';
+  const article = { title: 'Garden', introduction: 'An introduction.', sections: [{ heading: 'Care', body: 'Water regularly.' }] };
+  const { blocks } = normalizeGeneratedBlocks([{ type: 'html', htmlData: { html } }], [], article);
+  assert.equal(blocks.find((block) => block.type === 'html').content, html);
+  let nextId = 0;
+  const createId = () => String(++nextId);
+  const document = addGeneratedBlocks(articleBodyToDocument('## Care\n\nWater regularly.', createId), blocks, [], [], createId);
+  const preview = createPreviewContent(document, article.title, '', []);
+  const payload = createWixDraftPayload({
+    title: article.title, memberId: 'member', metaDescription: '', featured: false, hashtags: [], seoKeywords: [],
+  }, articleDocumentToRichContent(document));
+  assert.equal(preview.nodes.find((node) => node.type === 'HTML').htmlData.html, html);
+  assert.deepEqual(preview.nodes, payload.richContent.nodes);
+  assert.equal(payload.richContent.nodes.find((node) => node.type === 'HTML').htmlData.source, 'HTML');
+  const repaired = normalizeGeneratedBlocks([{ type: 'html', content: '   ' }], [], article);
+  assert.ok(repaired.blocks.find((block) => block.type === 'html').content.trim());
+});
+
+test('video preview uses the uploaded URL while the Wix payload retains the media ID', () => {
+  let nextId = 0;
+  const document = articleBodyToDocument('## Video\n\nWatch the clip.', () => String(++nextId));
+  const video = applyVideoUpload({
+    id: 'video', type: 'video', mediaId: '', duration: 0, thumbnailId: '', width: 1280, height: 720, autoPlay: true,
+  }, { id: 'video/site/1080p/mp4/file.mp4', url: 'https://video.wixstatic.com/playable.mp4', name: 'clip.mp4', durationSeconds: 12 });
+  document.blocks.push({ ...video, thumbnailId: 'media/poster', thumbnailUrl: 'https://static.wixstatic.com/media/poster' });
+  const preview = createPreviewContent(document, 'Video', '', []);
+  const payload = createWixDraftPayload({
+    title: 'Video', memberId: 'member', metaDescription: '', featured: false, hashtags: [], seoKeywords: [],
+  }, articleDocumentToRichContent(document));
+  const node = preview.nodes.find((item) => item.type === 'VIDEO');
+  assert.equal(node.videoData.video.src.id, video.mediaId);
+  assert.equal(node.videoData.options.showControls, true);
+  assert.equal(node.videoData.options.autoPlay, true);
+  assert.equal(preview.mediaUrls[video.mediaId], video.url);
+  assert.equal(preview.mediaUrls['media/poster'], 'https://static.wixstatic.com/media/poster');
+  assert.deepEqual(payload.richContent.nodes.find((item) => item.type === 'VIDEO'), node);
+  assert.equal(JSON.stringify(payload).includes('playable.mp4'), false);
+});
+
+test('canonical HTML nodes preserve markup for the Wix viewer and draft payload', () => {
+  const markup = '<div style="color: red">A &amp; B</div>';
+  const article = { title: 'Garden', introduction: 'Introduction.', sections: [{ heading: 'Care', body: 'Water.' }] };
+  const { blocks } = normalizeGeneratedBlocks([{ type: 'HTML', htmlData: { source: 'HTML', html: markup } }], [], article);
+  assert.equal(blocks.find((block) => block.type === 'html').content, markup);
+  let nextId = 0;
+  const createId = () => String(++nextId);
+  const document = addGeneratedBlocks(articleBodyToDocument('## Care\n\nWater.', createId), blocks, [], [], createId);
+  const preview = createPreviewContent(document, 'Garden', '', []);
+  const node = preview.nodes.find((item) => item.type === 'HTML');
+  assert.equal(node.htmlData.source, 'HTML');
+  assert.equal(node.htmlData.html, markup);
+  assert.ok(Number(node.htmlData.containerData.height.custom) > 0);
+  const payload = createWixDraftPayload({
+    title: 'Garden', memberId: 'member', metaDescription: '', featured: false, hashtags: [], seoKeywords: [],
+  }, articleDocumentToRichContent(document));
+  assert.deepEqual(payload.richContent.nodes.find((item) => item.type === 'HTML'), node);
+});
+
+test('HTML preview receives raw markup and the configured iframe dimensions', () => {
+  const markup = '<div style="padding:16px"><a href="https://example.com" target="_top">Explore</a></div>';
+  const document = articleBodyToDocument('Intro', () => 'intro');
+  document.blocks.push({ id: 'cta', type: 'html', source: 'HTML', content: markup, width: 640, height: 320 });
+  const node = articleDocumentToRichContent(document).nodes.find((item) => item.type === 'HTML');
+  assert.equal(node.type, 'HTML');
+  assert.equal(node.htmlData.source, 'HTML');
+  assert.equal(node.htmlData.html, markup);
+  assert.equal(node.htmlData.url, undefined);
+  assert.equal(Number(node.htmlData.containerData.height.custom), 320);
+  assert.deepEqual(htmlPreviewFrame(node.htmlData), { srcDoc: markup, src: undefined, width: 640, height: 320 });
 });

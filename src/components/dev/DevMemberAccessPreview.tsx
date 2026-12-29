@@ -6,16 +6,19 @@ type PreviewScreen = 'login' | 'workflow' | 'permission-denied' | 'unavailable';
 function ActionButton({
   variant = 'primary',
   onClick,
+  title,
   children,
 }: {
   variant?: 'primary' | 'secondary';
   onClick: () => void;
+  title: string;
   children: ReactNode;
 }) {
   const isPrimary = variant === 'primary';
   return (
     <button
       type="button"
+      title={title}
       onClick={onClick}
       style={{
         padding: '8px 16px',
@@ -84,10 +87,10 @@ export default function DevMemberAccessPreview() {
       </header>
 
       <nav aria-label="Preview screens" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        <ActionButton variant={screen === 'login' ? 'primary' : 'secondary'} onClick={openLogin}>Login</ActionButton>
-        <ActionButton variant={screen === 'workflow' ? 'primary' : 'secondary'} onClick={openWorkflow}>Approved workflow</ActionButton>
-        <ActionButton variant={screen === 'permission-denied' ? 'primary' : 'secondary'} onClick={openDenied}>Permission denied</ActionButton>
-        <ActionButton variant={screen === 'unavailable' ? 'primary' : 'secondary'} onClick={openUnavailable}>Access unavailable</ActionButton>
+        <ActionButton title="Show login screen" variant={screen === 'login' ? 'primary' : 'secondary'} onClick={openLogin}>Login</ActionButton>
+        <ActionButton title="Show approved workflow" variant={screen === 'workflow' ? 'primary' : 'secondary'} onClick={openWorkflow}>Approved workflow</ActionButton>
+        <ActionButton title="Show denied access screen" variant={screen === 'permission-denied' ? 'primary' : 'secondary'} onClick={openDenied}>Permission denied</ActionButton>
+        <ActionButton title="Show unavailable access screen" variant={screen === 'unavailable' ? 'primary' : 'secondary'} onClick={openUnavailable}>Access unavailable</ActionButton>
       </nav>
 
       {screen === 'login' ? (
@@ -95,9 +98,9 @@ export default function DevMemberAccessPreview() {
           title="Sign in required"
           description="Sign in with your Wix member account to access the blog generator."
         >
-          <ActionButton onClick={openWorkflow}>Sign in with Wix (mock)</ActionButton>
-          <ActionButton variant="secondary" onClick={openDenied}>Preview denied member</ActionButton>
-          <ActionButton variant="secondary" onClick={openUnavailable}>Preview unavailable access</ActionButton>
+          <ActionButton title="Simulate Wix sign-in" onClick={openWorkflow}>Sign in with Wix (mock)</ActionButton>
+          <ActionButton title="Preview denied member access" variant="secondary" onClick={openDenied}>Preview denied member</ActionButton>
+          <ActionButton title="Preview unavailable member access" variant="secondary" onClick={openUnavailable}>Preview unavailable access</ActionButton>
         </StatusPanel>
       ) : null}
 
@@ -110,8 +113,8 @@ export default function DevMemberAccessPreview() {
           title="Permission denied"
           description="This member account does not have permission to access the blog generator."
         >
-          <ActionButton onClick={openLogin}>Sign out</ActionButton>
-          <ActionButton variant="secondary" onClick={openWorkflow}>Preview approved workflow</ActionButton>
+          <ActionButton title="Simulate sign-out" onClick={openLogin}>Sign out</ActionButton>
+          <ActionButton title="Preview approved workflow" variant="secondary" onClick={openWorkflow}>Preview approved workflow</ActionButton>
         </StatusPanel>
       ) : null}
 
@@ -120,8 +123,8 @@ export default function DevMemberAccessPreview() {
           title="Access unavailable"
           description="Unable to verify member access right now. Please try again shortly."
         >
-          <ActionButton variant="secondary" onClick={openLogin}>Retry / return to login</ActionButton>
-          <ActionButton onClick={openWorkflow}>Simulate verified approval</ActionButton>
+          <ActionButton title="Return to login screen" variant="secondary" onClick={openLogin}>Return to login</ActionButton>
+          <ActionButton title="Simulate approved access" onClick={openWorkflow}>Simulate verified approval</ActionButton>
         </StatusPanel>
       ) : null}
     </main>

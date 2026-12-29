@@ -289,12 +289,12 @@ function MemberLoginApp() {
 
       {screen.kind === "login" ? (
         <AccessPanel title="Intern sign-in" message={screen.status}>
-          <button type="button" onClick={() => void handleAuth()} disabled={authBusy} className={BUTTON_CLASS}>
+          <button type="button" title={screen.action === "sign-out" ? "Sign out of Wix" : "Sign in with Wix"} onClick={() => void handleAuth()} disabled={authBusy} className={BUTTON_CLASS}>
             {authBusy ? (screen.action === "sign-out" ? "Signing out…" : "Opening Wix login…") :
               screen.action === "sign-out" ? "Sign out" : "Sign in with Wix"}
           </button>
           {screen.retryVisible ? (
-            <button type="button" onClick={() => void refreshLoginPage()} disabled={authBusy} className={SECONDARY_BUTTON_CLASS}>
+            <button type="button" title="Retry Wix access check" onClick={() => void refreshLoginPage()} disabled={authBusy} className={SECONDARY_BUTTON_CLASS}>
               Retry access check
             </button>
           ) : null}
@@ -304,10 +304,10 @@ function MemberLoginApp() {
       {screen.kind === "message" ? (
         <AccessPanel title={screen.title} message={screen.message}>
           {screen.showRetry ? (
-            <button type="button" onClick={() => void initialize()} className={BUTTON_CLASS}>Retry access check</button>
+            <button type="button" title="Retry Wix access check" onClick={() => void initialize()} className={BUTTON_CLASS}>Retry access check</button>
           ) : null}
           {screen.showSignOut ? (
-            <button type="button" onClick={() => void handleMessageSignOut()} className={BUTTON_CLASS}>Sign out</button>
+            <button type="button" title="Sign out of Wix" onClick={() => void handleMessageSignOut()} className={BUTTON_CLASS}>Sign out</button>
           ) : null}
         </AccessPanel>
       ) : null}

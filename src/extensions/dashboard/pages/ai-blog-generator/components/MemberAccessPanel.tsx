@@ -52,10 +52,10 @@ export default function MemberAccessPanel({
           <p className={styles.eyebrow}>ADMINISTRATION</p>
           <h3 id="access-heading" className={styles.panelTitle}>Site member access</h3>
           <p className={styles.panelCopy}>
-            Live member data comes from Wix. Only approved members should be allowed into protected blog-generation actions.
+            Grant or revoke access to the article workflow for Wix site members.
           </p>
         </div>
-        <button className={styles.secondaryButton} type="button" onClick={onRefresh} disabled={loading}>
+        <button className={styles.secondaryButton} type="button" title="Refresh site member list" onClick={onRefresh} disabled={loading}>
           {loading ? "Loading…" : "Refresh members"}
         </button>
       </div>
@@ -71,13 +71,14 @@ export default function MemberAccessPanel({
             maxLength={100}
             placeholder="Search name or email"
           />
-          <button className={styles.primaryButton} type="submit" disabled={loading}>
+          <button className={styles.primaryButton} type="submit" title="Search site members" disabled={loading}>
             Search
           </button>
           {activeSearch ? (
             <button
               className={styles.secondaryButton}
               type="button"
+              title="Clear member search"
               disabled={loading}
               onClick={onClearSearch}
             >
@@ -138,6 +139,7 @@ export default function MemberAccessPanel({
                   <button
                     className={member.approved ? styles.revokeButton : styles.primaryButton}
                     type="button"
+                    title={member.approved ? "Revoke workflow access" : "Grant workflow access"}
                     disabled={!accessStorageAvailable || member.approved === null || loading || updatingMemberId !== null}
                     onClick={() => onChangeAccess(member)}
                   >
@@ -177,6 +179,7 @@ export default function MemberAccessPanel({
           <button
             className={styles.secondaryButton}
             type="button"
+            title="Show previous member page"
             disabled={loading || offset === 0}
             onClick={() => onPageChange(Math.max(0, offset - MEMBER_PAGE_SIZE))}
           >
@@ -185,6 +188,7 @@ export default function MemberAccessPanel({
           <button
             className={styles.secondaryButton}
             type="button"
+            title="Show next member page"
             disabled={loading || !hasMore}
             onClick={() => onPageChange(offset + MEMBER_PAGE_SIZE)}
           >

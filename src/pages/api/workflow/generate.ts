@@ -15,6 +15,7 @@ import {
 } from '../../../lib/server/research-sources';
 import { MediaReferenceError, parseMediaReferences } from '../../../lib/server/media-references';
 import { parseArticleDesign } from '../../../lib/article-layout';
+import { loadSiteContext } from '../../../lib/server/site-settings';
 
 type ServerEnvironment = ImportMetaEnv & {
   WIX_AI_MODEL?: string;
@@ -64,16 +65,19 @@ export const POST: APIRoute = async ({ request }) => {
       environment.WIX_AI_MODEL?.trim() ||
       process.env.WIX_AI_MODEL?.trim() ||
       'gpt-4.1-mini';
+    const siteContext = await loadSiteContext();
     const generated = await generateBlogArticle(brief, {
       model,
       researchSources,
       mediaReferences,
       design,
+      siteContext,
     });
 
     let article;
     try {
       article = parseGeneratedArticle(generated, mediaReferences, design);
+      if (!article.blocks) throw new InputValidationError('The generated article is missing structured blocks.');
       assertCitationIntegrity(article, researchSources);
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'Unknown validation error';

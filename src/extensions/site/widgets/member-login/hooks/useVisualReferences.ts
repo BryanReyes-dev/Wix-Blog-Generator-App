@@ -9,6 +9,7 @@ import {
 import { getMediaKind, imageReference, videoReferenceFrames } from "../lib/media-reference";
 import { makeId } from "../lib/ids";
 import { uploadOriginalImage } from "../lib/article-media-upload";
+import { uploadBlockRecording } from "../lib/block-media-upload";
 import type { MediaReference, StatusKind } from "../types";
 
 type ReportStatus = (message: string, kind?: StatusKind) => void;
@@ -24,7 +25,7 @@ function countEncodedChars(references: MediaReference[]): number {
   );
 }
 
-export function useVisualReferences(reportStatus: ReportStatus) {
+export const useVisualReferences = (reportStatus: ReportStatus) => {
   const [mediaReferences, setMediaReferences] = useState<MediaReference[]>([]);
   const [isPreparingMedia, setIsPreparingMedia] = useState(false);
   const referencesRef = useRef<MediaReference[]>([]);
@@ -58,7 +59,7 @@ export function useVisualReferences(reportStatus: ReportStatus) {
         const kind = getMediaKind(file);
         if (!kind) {
           reportStatus(
-            "Unsupported file type for " + file.name + ". Use JPG, PNG, WebP, GIF, MP4, MOV, or WebM.",
+            "Unsupported file type for " + file.name + ". Choose an image, video, or audio file.",
             "error",
           );
           continue;
@@ -67,7 +68,7 @@ export function useVisualReferences(reportStatus: ReportStatus) {
         const sizeLimit = kind === "image" ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
         if (file.size <= 0 || file.size > sizeLimit) {
           reportStatus(
-            file.name + " is too large. Images must be 20 MB or less; videos must be 100 MB or less.",
+            file.name + " is empty or too large. Images can be up to 20 MB, and videos or audio up to 100 MB.",
             "error",
           );
           continue;
@@ -86,7 +87,7 @@ export function useVisualReferences(reportStatus: ReportStatus) {
           reportStatus("Preparing " + file.name + " for visual analysis…");
           const frames = kind === "image"
             ? [await imageReference(file)]
-            : await videoReferenceFrames(file, remainingFrames);
+            : kind === "video" ? await videoReferenceFrames(file, remainingFrames) : [];
           const incomingEncodedChars = frames.reduce((total, frame) => total + frame.dataUrl.length, 0);
 
           if (countEncodedChars(referencesRef.current) + incomingEncodedChars > MAX_MEDIA_REFERENCE_CHARS) {
@@ -100,6 +101,9 @@ export function useVisualReferences(reportStatus: ReportStatus) {
                 return uploadOriginalImage(file);
               })()
             : undefined;
+          const recording = kind === "video" || kind === "audio"
+            ? { ...await uploadBlockRecording(file, kind, (message) => reportStatus(message)), kind }
+            : undefined;
 
           const newReference: MediaReference = {
             id: makeId(),
@@ -109,6 +113,7 @@ export function useVisualReferences(reportStatus: ReportStatus) {
             frames,
             originalBytes: file.size,
             ...(articleMedia ? { articleMedia } : {}),
+            ...(recording ? { recording } : {}),
           };
 
           if (referencesRef.current.length >= MAX_MEDIA_FILES) {
@@ -127,7 +132,7 @@ export function useVisualReferences(reportStatus: ReportStatus) {
           reportStatus(
             kind === "image"
               ? "Attached " + file.name + ". The original image is ready to be embedded in the Wix Blog article."
-              : "Attached " + file.name + " as visual context. Video frames guide the AI but are not embedded as a video.",
+              : "Attached " + file.name + " for article placement.",
             "success",
           );
         } catch (error) {
@@ -162,4 +167,4 @@ export function useVisualReferences(reportStatus: ReportStatus) {
     updateNote,
     removeReference,
   };
-}
+};

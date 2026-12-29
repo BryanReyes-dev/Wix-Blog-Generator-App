@@ -4,6 +4,7 @@ import {
   MAX_SINGLE_FRAME_CHARS,
 } from "./constants";
 import type { MediaFrame } from "../types";
+import { getMediaFileInfo } from "../../../../../lib/media-file-types";
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
@@ -119,7 +120,7 @@ export async function videoReferenceFrames(file: File, maxFrames: number): Promi
   }
 }
 
-export function getMediaKind(file: File): "image" | "video" | null {
+export const getMediaKind = (file: File): "image" | "video" | "audio" | null => {
   const extension = file.name.toLowerCase().split(".").pop() ?? "";
   const mimeType = file.type.toLowerCase();
 
@@ -131,5 +132,6 @@ export function getMediaKind(file: File): "image" | "video" | null {
     return "video";
   }
 
+  if (getMediaFileInfo(file.name)?.kind === "audio") return "audio";
   return null;
-}
+};

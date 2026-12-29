@@ -39,7 +39,7 @@ export default function ResearchLinkCard({ link, index, check, onChange, onRemov
               </p>
             ) : check?.status === "success" ? (
               <p id={checkId} className="mt-2 text-sm leading-5 text-emerald-700">
-                <strong>Verified:</strong> {check.title ?? "The page was retrieved successfully."}
+                <strong>Retrieved:</strong> {check.title ?? "The page is available."}
               </p>
             ) : null}
           </FormField>
@@ -59,7 +59,7 @@ export default function ResearchLinkCard({ link, index, check, onChange, onRemov
         <Button
           variant="icon"
           size="icon"
-          title="Remove link"
+          title="Remove research link"
           aria-label={"Remove research link " + (index + 1)}
           onClick={() => onRemove(link.id)}
         >

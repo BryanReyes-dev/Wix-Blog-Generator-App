@@ -1,7 +1,10 @@
-import { useReducer, useState, type FormEvent } from "react";
-import { apiFetch } from "../../../../../lib/client/api";
-import { articleBodyToDocumentWithMedia, articleDocumentToPlainText, articleDocumentToRichContent } from "../../../../../lib/article-document";
+import { useEffect, useReducer, useRef, useState, type FormEvent } from "react";
+import { apiFetch, appUrl } from "../../../../../lib/client/api";
+import { addGeneratedBlocks, articleBodyToDocument, articleBodyToDocumentWithMedia, articleDocumentToPlainText, articleDocumentToRichContent } from "../../../../../lib/article-document";
 import { createWixDraftPayload } from "../../../../../lib/wix-draft-payload";
+import { createPreviewContent } from "../../../../../lib/preview-content";
+import { toStoredPreview } from "../../../../../lib/preview-storage";
+import { openPreview } from "../lib/open-preview";
 import { uploadOriginalImage } from "../lib/article-media-upload";
 import { articleDocumentReducer, type ArticleDocumentAction } from "./article-document-reducer";
 import ArticleEditor from "./ArticleEditor";
@@ -35,7 +38,7 @@ function generatedBody(review: ReviewData): string {
   const citedIds = new Set(Array.from(body.matchAll(/\[(S\d+)\]/g), (match) => match[1] ?? ""));
   const cited = review.sources.filter((source) => citedIds.has(source.id));
   if (cited.length === 0) return body;
-  return body + "\n\n## Sources\n\n" + cited.map((source) => "- [" + source.id + "] " + source.title + " — " + source.url).join("\n");
+  return body + "\n\n## Sources\n\n" + cited.map((source) => "- [" + source.id + "] " + source.title + " (" + source.url + ")").join("\n");
 }
 
 function createSubmissionId(): string {
@@ -56,17 +59,16 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-export default function ArticleReview({ review, identity, reportStatus }: Props) {
+const ArticleReview = ({ review, identity, reportStatus }: Props) => {
   const [title, setTitle] = useState(review.article.title);
   const [document, dispatchDocument] = useReducer(
     articleDocumentReducer,
     review,
-    (initialReview) => articleBodyToDocumentWithMedia(
-      generatedBody(initialReview),
-      initialReview.article.mediaPlacements ?? [],
-      initialReview.mediaAssets,
-      createSubmissionId,
-    ),
+    (initialReview) => initialReview.article.blocks
+      ? addGeneratedBlocks(articleBodyToDocument(generatedBody(initialReview), createSubmissionId),
+          initialReview.article.blocks, initialReview.mediaAssets, initialReview.recordings ?? [], createSubmissionId)
+      : articleBodyToDocumentWithMedia(generatedBody(initialReview), initialReview.article.mediaPlacements ?? [],
+          initialReview.mediaAssets, createSubmissionId),
   );
   const [metaDescription, setMetaDescription] = useState(review.article.metaDescription);
   const [keywords, setKeywords] = useState(review.article.seoKeywords.join(", "));
@@ -76,8 +78,18 @@ export default function ArticleReview({ review, identity, reportStatus }: Props)
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
-  const [mobilePanel, setMobilePanel] = useState<"editor" | "preview">("editor");
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
+  const previewSession = useRef<ReturnType<typeof openPreview> | null>(null);
+
+  useEffect(() => () => previewSession.current?.dispose(), []);
+  useEffect(() => {
+    if (!previewSession.current) return;
+    try {
+      previewSession.current.update(toStoredPreview(createPreviewContent(document, title, metaDescription, review.sources)));
+    } catch {
+      // Keep the last valid preview while a block is incomplete.
+    }
+  }, [document, title, metaDescription, review.sources]);
 
   const handleDocumentAction = (action: ArticleDocumentAction) => {
     dispatchDocument(action);
@@ -186,15 +198,27 @@ export default function ArticleReview({ review, identity, reportStatus }: Props)
   };
 
   const sources: SourceLink[] = review.sources.map(({ id, title: sourceTitle, url }) => ({ id, title: sourceTitle, url }));
+  const handlePreview = () => {
+    try {
+      const snapshot = toStoredPreview(createPreviewContent(document, title, metaDescription, sources));
+      const session = openPreview(appUrl("/preview"), snapshot);
+      previewSession.current?.dispose();
+      previewSession.current = session;
+    } catch (error) {
+      reportStatus(error instanceof Error ? error.message : "Complete the article blocks before previewing.", "error");
+    }
+  };
 
   return (
     <section aria-label="Editorial workspace" className="grid min-w-0 gap-4">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h3 className="m-0 text-lg font-bold text-[var(--text)]">Editorial workspace</h3>
-          <p className="mb-0 mt-1 text-sm leading-6 text-[var(--text-muted)]">Edit the article structure, media, and styling. Nothing is saved until you create an unpublished draft.</p>
+          <p className="mb-0 mt-1 text-sm leading-6 text-[var(--text-muted)]">Edits remain here until you create an unpublished draft. Generating again replaces this workspace.</p>
         </div>
-        <span className="inline-flex w-fit items-center rounded-full bg-[var(--chip-bg)] px-3 py-1 text-xs font-bold text-[var(--chip-text)]">Generated by {identity.displayName}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex w-fit items-center rounded-full bg-[var(--chip-bg)] px-3 py-1 text-xs font-bold text-[var(--chip-text)]">Generated by {identity.displayName}</span>
+        </div>
       </div>
 
       <div className="grid gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4 lg:grid-cols-2">
@@ -208,16 +232,8 @@ export default function ArticleReview({ review, identity, reportStatus }: Props)
         </label>
       </div>
 
-      <div className="flex items-center gap-2 lg:hidden">
-        <label htmlFor="editor-mobile-panel" className="shrink-0 text-xs font-semibold text-[var(--text-muted)]">Workspace</label>
-        <select id="editor-mobile-panel" className={CONTROL + " mt-0"} value={mobilePanel} onChange={(event) => setMobilePanel(event.target.value as "editor" | "preview")}>
-          <option value="editor">Edit article</option>
-          <option value="preview">Preview article</option>
-        </select>
-      </div>
-
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(340px,0.95fr)]">
-        <div className={mobilePanel === "editor" ? "block min-w-0" : "hidden min-w-0 lg:block"}>
+        <div className="min-w-0">
           <ArticleEditor
             value={document}
             dispatch={handleDocumentAction}
@@ -227,12 +243,12 @@ export default function ArticleReview({ review, identity, reportStatus }: Props)
           />
         </div>
 
-        <div className={mobilePanel === "preview" ? "block min-w-0" : "hidden min-w-0 lg:block"}>
+        <div className="min-w-0 lg:sticky lg:top-[var(--editor-preview-offset,1rem)] lg:max-h-[calc(100vh_-_var(--editor-preview-offset,1rem)_-_1rem)] lg:overflow-y-auto lg:overscroll-contain">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="m-0 text-sm font-bold text-[var(--text)]">Preview layout</h3>
             <div className="flex items-center gap-2">
-              <button type="button" className={BUTTON} aria-label="Preview desktop layout" title="Desktop preview" aria-pressed={previewDevice === "desktop"} onClick={() => setPreviewDevice("desktop")}><EditorIcon name="desktop" size={16}/><span className="hidden sm:inline">Desktop</span></button>
-              <button type="button" className={BUTTON} aria-label="Preview mobile layout" title="Mobile preview" aria-pressed={previewDevice === "mobile"} onClick={() => setPreviewDevice("mobile")}><EditorIcon name="mobile" size={16}/><span className="hidden sm:inline">Mobile</span></button>
+              <button type="button" className={BUTTON} aria-label="Preview desktop layout" title="Preview desktop layout" aria-pressed={previewDevice === "desktop"} onClick={() => setPreviewDevice("desktop")}><EditorIcon name="desktop" size={16}/><span className="hidden sm:inline">Desktop</span></button>
+              <button type="button" className={BUTTON} aria-label="Preview mobile layout" title="Preview mobile layout" aria-pressed={previewDevice === "mobile"} onClick={() => setPreviewDevice("mobile")}><EditorIcon name="mobile" size={16}/><span className="hidden sm:inline">Mobile</span></button>
             </div>
           </div>
           <ArticlePreview document={document} title={title} metaDescription={metaDescription} sources={sources} device={previewDevice}/>
@@ -271,13 +287,16 @@ export default function ArticleReview({ review, identity, reportStatus }: Props)
           Mark this article as featured
         </label>
         <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="m-0 text-xs leading-5 text-[var(--text-soft)]">Saving creates an unpublished draft only. Publication remains a separate Wix action.</p>
-          <button type="button" className={BUTTON} onClick={downloadDraftJson}>Download draft JSON</button>
-          <button type="submit" className={PRIMARY} disabled={saving || saved}>
+          <p className="m-0 text-xs leading-5 text-[var(--text-soft)]">Publish separately in Wix Blog.</p>
+          <button type="button" className={BUTTON} title="Download draft as JSON" onClick={downloadDraftJson}>Download draft JSON</button>
+          <button type="submit" className={PRIMARY} title="Save unpublished Wix draft" disabled={saving || saved}>
             <EditorIcon name="save" size={17}/>{saving ? "Saving draft…" : saved ? "Draft saved" : "Create unpublished draft"}
           </button>
+          <button type="button" className={BUTTON} title="Open full preview in new tab" disabled={saving} onClick={handlePreview}>Open preview</button>
         </div>
       </form>
     </section>
   );
-}
+};
+
+export default ArticleReview;

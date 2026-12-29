@@ -108,7 +108,7 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
             <option value="ordered">Numbered list</option><option value="spacer">Paragraph spacer</option><option value="button">Button</option><option value="faq">Expandable FAQ</option>
             <option value="video">Video</option><option value="audio">Audio</option><option value="gallery">Gallery</option><option value="table">Table</option><option value="html">HTML embed</option>
           </select>
-          <button type="button" onClick={addBlock} disabled={disabled || uploadingImage} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-[var(--accent-text)] disabled:opacity-50">
+          <button type="button" title="Add selected block type" onClick={addBlock} disabled={disabled || uploadingImage} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-[var(--accent-text)] disabled:opacity-50">
             <EditorIcon name="plus" size={16}/><span>{uploadingImage ? "Uploading…" : "Add block"}</span>
           </button>
           <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" className="sr-only" aria-label="Choose an image or GIF to insert" onChange={(event) => void handleImageFile(event)}/>
@@ -128,7 +128,7 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
         ))}
       </div>
       <p className="m-0 text-xs leading-5 text-[var(--text-soft)]">
-        Uploaded images and GIFs retain their original format. Media blocks use Wix Media IDs. Use paragraph spacers for vertical spacing.
+        Images and GIFs retain their original format. Add a paragraph spacer for vertical space.
       </p>
     </div>
   );

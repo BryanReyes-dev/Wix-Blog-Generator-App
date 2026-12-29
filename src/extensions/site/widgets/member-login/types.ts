@@ -1,7 +1,9 @@
 import type { ArticleMedia } from "../../../../lib/article-document";
 import type { MediaPlacement } from "../../../../lib/media-reference-types";
+import type { GeneratedBlock, RecordingAsset } from "../../../../lib/generated-blocks";
 
 export type GeneratedArticle = {
+  blocks?: GeneratedBlock[];
   title: string;
   introduction: string;
   sections: Array<{ heading: string; body: string }>;
@@ -36,11 +38,12 @@ export type MediaFrame = { label: string; dataUrl: string };
 export type MediaReference = {
   id: string;
   name: string;
-  kind: "image" | "video";
+  kind: "image" | "video" | "audio";
   notes: string;
   frames: MediaFrame[];
   originalBytes: number;
   articleMedia?: ArticleMedia;
+  recording?: Omit<RecordingAsset, "referenceId">;
 };
 
 export type MemberIdentity = { memberId: string; displayName: string };
@@ -66,4 +69,5 @@ export type ReviewData = {
   sources: ResearchSource[];
   generatedBy: string;
   mediaAssets: Array<{ referenceId: string; media: ArticleMedia }>;
+  recordings?: RecordingAsset[];
 };

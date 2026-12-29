@@ -1,5 +1,7 @@
 import type { MediaPlacement } from "./media-reference-types";
 import { parseExtendedBlock, extendedToRicos, type ExtendedBlock } from "./ricos-extended.ts";
+import { inlinePattern, coloredToken } from "./inline-format.ts";
+import type { GeneratedBlock, RecordingAsset } from "./generated-blocks.ts";
 
 export type TextAlignment = "LEFT" | "CENTER" | "RIGHT" | "JUSTIFY";
 export type ImageAlignment = "LEFT" | "CENTER" | "RIGHT";
@@ -51,8 +53,28 @@ export type ImageBlock = {
   textWrap: boolean;
 };
 
+export const applyImageUpload = (block: ImageBlock, media: ArticleMedia): ImageBlock => ({ ...block, media });
+
 export type ArticleBlock = HeadingBlock | ParagraphBlock | QuoteBlock | ListBlock | DividerBlock | ImageBlock | ExtendedBlock;
 export type ArticleDocument = { blocks: ArticleBlock[]; appearance: ArticleAppearance };
+export const articlePreviewMediaUrls = (document: ArticleDocument): Record<string, string> => {
+  const urls: Record<string, string> = {};
+  for (const block of document.blocks) {
+    if (block.type === "image") urls[block.media.id] = block.media.url;
+    if (block.type === "video" || block.type === "audio") {
+      if (block.mediaId && block.url) urls[block.mediaId] = block.url;
+      if (block.type === "video" && block.thumbnailId && block.thumbnailUrl) urls[block.thumbnailId] = block.thumbnailUrl;
+    }
+    if (block.type === "gallery") for (const item of block.items) {
+      if (item.mediaId && item.url) urls[item.mediaId] = item.url;
+    }
+    if (block.type === "table") for (const row of block.rows) for (const raw of row) {
+      const cell = typeof raw === "string" ? undefined : raw;
+      if (cell?.image?.mediaId && cell.image.url) urls[cell.image.mediaId] = cell.image.url;
+    }
+  }
+  return urls;
+};
 export type CitationSource = { id: string; title: string; url: string };
 export type RicosNode = {
   type: string;
@@ -368,6 +390,59 @@ export type ArticleImageAsset = {
   media: ArticleMedia;
 };
 
+export const addGeneratedBlocks = (
+  document: ArticleDocument, blocks: GeneratedBlock[], images: ArticleImageAsset[], recordings: RecordingAsset[], createId: () => string,
+): ArticleDocument => {
+  const imageFor = (id: string) => {
+    const image = images.find((asset) => asset.referenceId === id)?.media;
+    if (!image) throw new ArticleDocumentError("A generated image is missing its upload.");
+    return image;
+  };
+  const recordingFor = (id: string, kind: "video" | "audio") => {
+    const recording = recordings.find((asset) => asset.referenceId === id && asset.kind === kind);
+    if (!recording) throw new ArticleDocumentError("A generated " + kind + " is missing its upload.");
+    return recording;
+  };
+  const additions = blocks.map((block): ArticleBlock => {
+    const id = createId();
+    switch (block.type) {
+      case "ordered_list": return { id, type: "list", ordered: true, items: block.items, style: { ...DEFAULT_BLOCK_STYLE } };
+      case "divider": return { id, type: "divider", style: { ...DEFAULT_BLOCK_STYLE } };
+      case "button": return { id, type: "button", text: block.text, url: block.url, target: "BLANK" };
+      case "faq": return { id, type: "faq", items: block.items, expandOnlyOne: false, initialExpandedItems: "NONE", direction: "LTR" };
+      case "table": return { id, type: "table", rows: block.rows };
+      case "html": return { id, type: "html", source: "HTML", content: block.content, width: 600, height: 300 };
+      case "image": return { id, type: "image", media: imageFor(block.referenceId), altText: block.altText || imageFor(block.referenceId).name,
+        caption: "", alignment: "CENTER", width: "CONTENT", textWrap: false };
+      case "gallery": return { id, type: "gallery", columns: Math.min(3, block.referenceIds.length), items: block.referenceIds.map((referenceId) => {
+        const image = imageFor(referenceId);
+        return { mediaId: image.id, url: image.url, name: image.name, width: image.width, height: image.height, altText: image.name };
+      }) };
+      case "video": {
+        const video = recordingFor(block.referenceId, "video");
+        return { id, type: "video", mediaId: video.id, url: video.url, name: video.name, duration: video.durationSeconds ?? 0,
+          width: video.width ?? 1280, height: video.height ?? 720, thumbnailId: "", autoPlay: false };
+      }
+      case "audio": {
+        const audio = recordingFor(block.referenceId, "audio");
+        return { id, type: "audio", mediaId: audio.id, url: audio.url, name: audio.name, authorName: "", disableDownload: false };
+      }
+    }
+  });
+  const sections = document.blocks.flatMap((block, index) =>
+    block.type === "heading" && !["Introduction", "Conclusion", "Sources"].includes(block.text) ? [index] : []);
+  if (!sections.length) return { ...document, blocks: [...document.blocks, ...additions] };
+  const insertions = new Map<number, ArticleBlock[]>();
+  additions.forEach((block, index) => {
+    const section = sections[Math.min(sections.length - 1, Math.floor(index * sections.length / additions.length))]!;
+    const nextHeading = document.blocks.findIndex((entry, position) => position > section && entry.type === "heading");
+    const position = nextHeading < 0 ? document.blocks.length : nextHeading;
+    insertions.set(position, [...(insertions.get(position) ?? []), block]);
+  });
+  return { ...document, blocks: document.blocks.flatMap((block, index) => [...(insertions.get(index) ?? []), block])
+    .concat(insertions.get(document.blocks.length) ?? []) };
+};
+
 /**
  * Turns the AI's image placement instructions into editable image blocks.
  * The image bytes are uploaded separately; this document stores Wix Media
@@ -473,9 +548,9 @@ export function articleDocumentToPlainText(document: ArticleDocument): string {
   }).join("\n\n");
 }
 
-function textDecorations(text: string, fontFamily: string, fontSize: number, color: string, sources: CitationSource[]): RicosNode[] {
+const textDecorations = (text: string, fontFamily: string, fontSize: number, color: string, sources: CitationSource[]): RicosNode[] => {
   const sourceMap = new Map(sources.map((source) => [source.id, source.url] as const));
-  const pattern = /\[(S\d+)\]|https?:\/\/[^\s<>"']+|\*\*[^*\n]+\*\*|\*[^*\n]+\*|<u>[^\n]+?<\/u>|~~[^~\n]+~~|==[^=\n]+==/g;
+  const pattern = inlinePattern();
   const nodes: RicosNode[] = [];
   let cursor = 0;
 
@@ -490,11 +565,29 @@ function textDecorations(text: string, fontFamily: string, fontSize: number, col
     ];
     nodes.push({ type: "TEXT", nodes: [], textData: { text: value, decorations: baseDecorations } });
   };
+  const pushColored = (value: string, kind: "color" | "highlight", selected: string) => {
+    const runs = textDecorations(value, fontFamily, fontSize, color, sources);
+    for (const run of runs) {
+      if (!run.textData) continue;
+      run.textData.decorations = run.textData.decorations.map((decoration) => {
+        if (decoration.type !== "COLOR") return decoration;
+        const colorData = decoration.colorData as { foreground?: string; background?: string } | undefined;
+        return { ...decoration, colorData: { ...colorData, [kind === "color" ? "foreground" : "background"]: selected } };
+      });
+      nodes.push(run);
+    }
+  };
 
   for (const match of text.matchAll(pattern)) {
     const token = match[0];
     const index = match.index;
     if (index > cursor) pushText(text.slice(cursor, index));
+    const colored = coloredToken(token);
+    if (colored) {
+      pushColored(colored.text, colored.kind, colored.color);
+      cursor = index + token.length;
+      continue;
+    }
     const citation = /^\[(S\d+)\]$/.exec(token);
     if (citation) {
       const url = sourceMap.get(citation[1] ?? "");
@@ -502,10 +595,14 @@ function textDecorations(text: string, fontFamily: string, fontSize: number, col
       cursor = index + token.length;
       continue;
     }
-    if (token.startsWith("<u>") || token.startsWith("~~") || token.startsWith("==")) {
+    if (token.startsWith("==")) {
+      pushColored(token.slice(2, -2), "highlight", "#FFFF00");
+      cursor = index + token.length;
+      continue;
+    }
+    if (token.startsWith("<u>") || token.startsWith("~~")) {
       if (token.startsWith("<u>")) pushText(token.slice(3, -4), [{ type: "UNDERLINE" }]);
-      else if (token.startsWith("~~")) pushText(token.slice(2, -2), [{ type: "STRIKETHROUGH", strikethroughData: true }]);
-      else pushText(token.slice(2, -2), [{ type: "COLOR", colorData: { foreground: color, background: "#FFFF00" } }]);
+      else pushText(token.slice(2, -2), [{ type: "STRIKETHROUGH", strikethroughData: true }]);
       cursor = index + token.length;
       continue;
     }
@@ -535,9 +632,9 @@ function textDecorations(text: string, fontFamily: string, fontSize: number, col
   if (cursor < text.length) pushText(text.slice(cursor));
   if (nodes.length === 0) pushText(text);
   return nodes;
-}
+};
 
-export function articleDocumentToRichContent(value: unknown, sources: CitationSource[] = []): { nodes: RicosNode[] } {
+export const articleDocumentToRichContent = (value: unknown, sources: CitationSource[] = []): { nodes: RicosNode[] } => {
   const document = parseArticleDocument(value);
   const nodes: RicosNode[] = [];
 
@@ -552,7 +649,11 @@ export function articleDocumentToRichContent(value: unknown, sources: CitationSo
       continue;
     }
     if (block.type !== "heading" && block.type !== "paragraph" && block.type !== "quote" && block.type !== "list" && block.type !== "image") {
-      nodes.push(extendedToRicos(block) as RicosNode);
+      nodes.push(extendedToRicos(block, (text, alignment) => ({
+        type: "PARAGRAPH",
+        nodes: textDecorations(text, document.appearance.bodyFontFamily, document.appearance.bodyFontSize, document.appearance.bodyColor, sources),
+        paragraphData: { textStyle: { textAlignment: alignment ?? "AUTO" } },
+      })) as RicosNode);
       continue;
     }
     if (block.type === "image") {
@@ -592,6 +693,7 @@ export function articleDocumentToRichContent(value: unknown, sources: CitationSo
           type: "PARAGRAPH",
           nodes: textDecorations(item, family, size, color, sources),
           paragraphData: { textStyle: sharedTextStyle },
+          ...(style ? { style } : {}),
         }],
       }));
       nodes.push({ type: block.ordered ? "ORDERED_LIST" : "BULLETED_LIST", nodes: listNodes,
@@ -628,8 +730,14 @@ export function articleDocumentToRichContent(value: unknown, sources: CitationSo
     }
   }
 
-  const result = { nodes };
+  // Wix's viewer uses node IDs for interactive state, including FAQ items.
+  const identifyNode = (node: RicosNode, path: string): RicosNode => ({
+    ...node,
+    id: "ricos-" + path,
+    ...(node.nodes ? { nodes: node.nodes.map((child, index) => identifyNode(child, path + "-" + index)) } : {}),
+  });
+  const result = { nodes: nodes.map((node, index) => identifyNode(node, String(index))) };
   const bytes = new TextEncoder().encode(JSON.stringify(result)).byteLength;
   if (bytes > 350000) throw new ArticleDocumentError("The formatted article is too large for a Wix Blog draft.");
   return result;
-}
+};

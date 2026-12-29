@@ -17,7 +17,7 @@ export default function AppearancePanel({ value, onChange }: Props) {
     <details className="rounded-xl border border-[var(--border)] bg-[var(--surface)]" open>
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-[var(--text)]">
         <span className="flex items-center gap-2"><span aria-hidden="true">◈</span> Typography and appearance</span>
-        <span className="text-xs text-[var(--text-soft)]">Expand settings</span>
+        <span className="text-xs text-[var(--text-soft)]">Article styles</span>
       </summary>
       <div className="grid gap-4 border-t border-[var(--border)] p-4 sm:grid-cols-2 xl:grid-cols-3">
         <label className="text-xs font-semibold text-[var(--text-muted)]">

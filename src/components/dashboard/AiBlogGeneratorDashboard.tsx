@@ -5,6 +5,7 @@ import CreditsPanel from "../../extensions/dashboard/pages/ai-blog-generator/com
 import MemberAccessPanel from "../../extensions/dashboard/pages/ai-blog-generator/components/MemberAccessPanel";
 import SetupStatusPanel from "../../extensions/dashboard/pages/ai-blog-generator/components/SetupStatusPanel";
 import SummaryCards from "../../extensions/dashboard/pages/ai-blog-generator/components/SummaryCards";
+import SiteContextPanel from "../../extensions/dashboard/pages/ai-blog-generator/components/SiteContextPanel";
 import { useAdminDashboard } from "../../extensions/dashboard/pages/ai-blog-generator/hooks/useAdminDashboard";
 
 export default function DashboardPage() {
@@ -36,7 +37,7 @@ export default function DashboardPage() {
     : dashboard.wixBlogStatusError
       ? "Wix could not confirm the installation. Check the app-instance diagnostic or server logs."
       : dashboard.wixBlogStatus?.installed
-        ? "Connected — Wix Blog is installed on this site. Drafts can be checked before saving."
+        ? "Wix Blog is installed on this site."
         : "Wix’s app-instance list did not include the Wix Blog ID. Check the diagnostic details below before reinstalling Blog.";
   const blogStatusDot =
     !dashboard.wixBlogStatusLoading &&
@@ -63,17 +64,15 @@ export default function DashboardPage() {
       <Page>
         <Page.Header
           title="AI Blog Generator"
-          subtitle="Manage site access, review Wix AI credits, and check member draft workflow setup."
+          subtitle="Manage member access, site instructions, and Wix AI credits."
         />
         <Page.Content>
           <main className={styles.dashboard} aria-label="AI Blog Generator dashboard">
             <section className={styles.intro}>
               <p className={styles.eyebrow}>WORKSPACE OVERVIEW</p>
-              <h2 className={styles.headline}>A controlled workflow for every blog.</h2>
+              <h2 className={styles.headline}>Blog workflow settings</h2>
               <p className={styles.introCopy}>
-                Use the live Wix member directory to approve access. Credit balance is fetched from Wix
-                when this dashboard opens. Approved members use the protected site workflow to generate,
-                review, and explicitly save unpublished Wix Blog drafts.
+                Approve members, set site instructions, and check credits. Members can generate and edit articles before saving unpublished Wix Blog drafts.
               </p>
             </section>
 
@@ -107,6 +106,8 @@ export default function DashboardPage() {
               error={dashboard.creditsError}
               onRefresh={() => void dashboard.loadCredits()}
             />
+
+            <SiteContextPanel />
 
             <MemberAccessPanel
               members={dashboard.members}

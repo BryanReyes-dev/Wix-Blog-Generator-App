@@ -3,6 +3,20 @@ import type { Credits, MemberPage, WixBlogStatus } from "../types";
 
 const PAGE_SIZE = 20;
 
+export const fetchSiteContext = async (): Promise<string> => {
+  const response = await apiFetch("/api/admin/site-context");
+  if (!response.ok) throw new Error(await readApiError(response));
+  return (await response.json() as { siteContext: string }).siteContext;
+};
+
+export const updateSiteContext = async (siteContext: string): Promise<string> => {
+  const response = await apiFetch("/api/admin/site-context", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ siteContext }),
+  });
+  if (!response.ok) throw new Error(await readApiError(response));
+  return (await response.json() as { siteContext: string }).siteContext;
+};
+
 export async function readApiError(response: Response): Promise<string> {
   try {
     const payload = await response.json() as { error?: string };

@@ -1,8 +1,13 @@
+import { useRef, useState } from "react";
+import { tableCell } from "../../../../../lib/ricos-extended";
 import type { ArticleBlock, BlockStyle, ImageBlock } from "../../../../../lib/article-document";
+import { applyImageUpload } from "../../../../../lib/article-document";
+import { uploadOriginalImage } from "../lib/article-media-upload";
+import BlockMediaField from "./BlockMediaField";
 import { Button, Card, Input, Textarea } from "../components/ui";
 import { cx } from "../lib/styles";
 import { EditorIcon } from "./EditorIcon";
-import ExtendedBlockFields from "./ExtendedBlockFields";
+import ExtendedBlockFields, { ExtendedStyleControls } from "./ExtendedBlockFields";
 import FormattedTextField from "./FormattedTextField";
 
 const FIELD = "mt-1 text-xs font-semibold leading-5 text-[var(--text-muted)]";
@@ -19,10 +24,9 @@ type Props = {
   onRemove: () => void;
 };
 
-function StyleControls({ value, onChange }: { value: BlockStyle; onChange: (style: BlockStyle) => void }) {
+const StyleControls = ({ value, onChange }: { value: BlockStyle; onChange: (style: BlockStyle) => void }) => {
   return (
-    <details className="mt-3 grid gap-3 sm:grid-cols-2">
-      <summary className="col-span-2 cursor-pointer text-xs font-semibold text-[var(--text-muted)]">Block styling</summary>
+    <>
       <div className={FIELD}>
         Background
         <input type="color" aria-label="Block background color" value={value.backgroundColor || "#FFFFFF"} onChange={(event) => onChange({ ...value, backgroundColor: event.target.value })} />
@@ -30,6 +34,13 @@ function StyleControls({ value, onChange }: { value: BlockStyle; onChange: (styl
       <div className={FIELD}>
         Text color
         <input type="color" aria-label="Block text color" value={value.color || "#344054"} onChange={(event) => onChange({ ...value, color: event.target.value })} />
+      </div>
+      <div className={FIELD}>
+        Font family
+        <select className={SELECT} value={value.fontFamily} onChange={(event) => onChange({ ...value, fontFamily: event.target.value })}>
+          <option value="">Theme default</option>
+          {["Arial", "Georgia", "Inter", "Times New Roman", "Trebuchet MS", "Verdana"].map((font) => <option key={font} value={font}>{font}</option>)}
+        </select>
       </div>
       <div className={FIELD}>
         Font size · {value.fontSize || "Theme"}
@@ -45,9 +56,9 @@ function StyleControls({ value, onChange }: { value: BlockStyle; onChange: (styl
           <option value="JUSTIFY">Justify</option>
         </select>
       </div>
-    </details>
+    </>
   );
-}
+};
 
 function ImageFields({ block, onChange }: { block: ImageBlock; onChange: (next: ImageBlock) => void }) {
   return (
@@ -60,43 +71,34 @@ function ImageFields({ block, onChange }: { block: ImageBlock; onChange: (next: 
         Caption
         <Input maxLength={500} value={block.caption} onChange={(event) => onChange({ ...block, caption: event.target.value })} placeholder="Optional image caption" />
       </div>
-      <div className={FIELD}>
-        Image width
-        <select className={SELECT} value={block.width} onChange={(event) => onChange({ ...block, width: event.target.value as ImageBlock["width"] })}>
-          <option value="SMALL">Small</option>
-          <option value="CONTENT">Content width</option>
-          <option value="ORIGINAL">Original width</option>
-          <option value="FULL_WIDTH">Full width</option>
-        </select>
-      </div>
-      <div className={FIELD}>
-        Alignment
-        <select className={SELECT} value={block.alignment} onChange={(event) => onChange({ ...block, alignment: event.target.value as ImageBlock["alignment"] })}>
-          <option value="LEFT">Left</option>
-          <option value="CENTER">Center</option>
-          <option value="RIGHT">Right</option>
-        </select>
-      </div>
-      <div className={cx(FIELD, "sm:col-span-2")}>
-        Allow text to wrap around this image
-        <input type="checkbox" className="mt-1" checked={block.textWrap} onChange={(event) => onChange({ ...block, textWrap: event.target.checked })} />
-      </div>
     </div>
   );
 }
 
-export default function EditorBlock({ block, index, total, onChange, onMove, onRemove }: Props) {
+const EditorBlock = ({ block, index, total, onChange, onMove, onRemove }: Props) => {
+  const [tableExpanded, setTableExpanded] = useState(false);
+  const firstCell = block.type === "table" && block.rows[0]?.[0] !== undefined
+    ? tableCell(block.rows[0][0]).text.replace(/\s+/g, " ").trim()
+    : "";
+  const latest = useRef({ block, onChange });
+  latest.current = { block, onChange };
   return (
-    <Card className="min-w-0" aria-label={"Article block " + (index + 1)}>
+    <Card className="min-w-0" data-editor-block-id={block.id} aria-label={"Article block " + (index + 1)}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-bold uppercase tracking-wide text-[var(--text-soft)]">
-          {block.type === "heading" ? "Heading H" + block.level : block.type === "image" ? "Image / GIF" : block.type}
+          {block.type === "table" ? "Table · " + block.rows.length + "×" + (block.rows[0]?.length ?? 0)
+            : block.type === "heading" ? "Heading H" + block.level : block.type === "image" ? "Image / GIF" : block.type}
         </span>
         <div className="flex items-center gap-1">
-          <Button variant="icon" size="icon" aria-label="Move block up" title="Move up" disabled={index === 0} onClick={() => onMove(-1)}>
+          {block.type === "table" && <button type="button" className="rounded px-2 py-1 text-xs font-semibold underline"
+            title={tableExpanded ? "Collapse table block" : "Expand table block"}
+            aria-expanded={tableExpanded} onClick={() => setTableExpanded((expanded) => !expanded)}>
+            {tableExpanded ? "Collapse" : "Expand"}
+          </button>}
+          <Button variant="icon" size="icon" aria-label="Move block up" title="Move block up" disabled={index === 0} onClick={() => onMove(-1)}>
             <EditorIcon name="arrow-up" />
           </Button>
-          <Button variant="icon" size="icon" aria-label="Move block down" title="Move down" disabled={index === total - 1} onClick={() => onMove(1)}>
+          <Button variant="icon" size="icon" aria-label="Move block down" title="Move block down" disabled={index === total - 1} onClick={() => onMove(1)}>
             <EditorIcon name="arrow-down" />
           </Button>
           <Button variant="icon" size="icon" aria-label="Remove block" title="Remove block" onClick={onRemove}>
@@ -138,26 +140,47 @@ export default function EditorBlock({ block, index, total, onChange, onMove, onR
 
       {block.type === "image" && (
         <div className="grid gap-3">
-          <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-raised)]">
-            <img className="max-h-64 w-full object-contain" src={block.media.url} alt={block.altText || block.media.name} />
-          </div>
-          <p className="m-0 break-all text-xs text-[var(--text-soft)]">{block.media.name} · {block.media.width} × {block.media.height} · {block.media.mimeType}</p>
+          <BlockMediaField label="Article image" accept="image/jpeg,image/png,image/webp,image/gif" name={block.media.name} url={block.media.url}
+            upload={uploadOriginalImage} onUploaded={(media) => {
+              const current = latest.current.block;
+              if (current.type === "image") latest.current.onChange(applyImageUpload(current, media));
+            }} onRemove={onRemove}/>
           <ImageFields block={block} onChange={onChange} />
         </div>
       )}
 
-      {block.type === "divider" && (
-        <div className="grid gap-2 sm:grid-cols-3">
-          <label className={FIELD}>Style<select className={SELECT} value={block.lineStyle ?? "SINGLE"} onChange={(e) => onChange({ ...block, lineStyle: e.target.value as "SINGLE" | "DOUBLE" | "DASHED" | "DOTTED" })}>{["SINGLE", "DOUBLE", "DASHED", "DOTTED"].map((v) => <option key={v}>{v}</option>)}</select></label>
-          <label className={FIELD}>Width<select className={SELECT} value={block.width ?? "LARGE"} onChange={(e) => onChange({ ...block, width: e.target.value as "LARGE" | "MEDIUM" | "SMALL" })}>{["LARGE", "MEDIUM", "SMALL"].map((v) => <option key={v}>{v}</option>)}</select></label>
-          <label className={FIELD}>Alignment<select className={SELECT} value={block.alignment ?? "CENTER"} onChange={(e) => onChange({ ...block, alignment: e.target.value as "LEFT" | "CENTER" | "RIGHT" })}>{["LEFT", "CENTER", "RIGHT"].map((v) => <option key={v}>{v}</option>)}</select></label>
-        </div>
+      {block.type === "table" && !tableExpanded && <button type="button" className="mb-2 block max-w-full truncate text-left text-xs text-[var(--text-muted)]"
+        title="Expand table block"
+        onClick={() => setTableExpanded(true)}>{firstCell || "Empty table"} · Expand</button>}
+      {block.type === "table" && <div hidden={!tableExpanded}>
+        <ExtendedBlockFields block={block} onChange={onChange}/>
+      </div>}
+      {!("style" in block) && block.type !== "image" && block.type !== "table" && <ExtendedBlockFields block={block} onChange={onChange}/>}
+      {("style" in block || ["image", "table", "html", "gallery"].includes(block.type)) && (
+        <details className="mt-3 border-t border-[var(--border)] pt-3">
+          <summary className="cursor-pointer text-xs font-semibold text-[var(--text-muted)]">Block styling</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {"style" in block && block.type !== "divider" && <StyleControls value={block.style} onChange={(style) => onChange({ ...block, style })}/>}
+            {block.type === "divider" && <>
+              <label className={FIELD}>Style<select className={SELECT} value={block.lineStyle ?? "SINGLE"} onChange={(e) => onChange({ ...block, lineStyle: e.target.value as "SINGLE" | "DOUBLE" | "DASHED" | "DOTTED" })}>{["SINGLE", "DOUBLE", "DASHED", "DOTTED"].map((v) => <option key={v}>{v}</option>)}</select></label>
+              <label className={FIELD}>Width<select className={SELECT} value={block.width ?? "LARGE"} onChange={(e) => onChange({ ...block, width: e.target.value as "LARGE" | "MEDIUM" | "SMALL" })}>{["LARGE", "MEDIUM", "SMALL"].map((v) => <option key={v}>{v}</option>)}</select></label>
+              <label className={FIELD}>Alignment<select className={SELECT} value={block.alignment ?? "CENTER"} onChange={(e) => onChange({ ...block, alignment: e.target.value as "LEFT" | "CENTER" | "RIGHT" })}>{["LEFT", "CENTER", "RIGHT"].map((v) => <option key={v}>{v}</option>)}</select></label>
+            </>}
+            {block.type === "image" && <>
+              <label className={FIELD}>Image width<select className={SELECT} value={block.width} onChange={(event) => onChange({ ...block, width: event.target.value as ImageBlock["width"] })}>
+                {["SMALL", "CONTENT", "ORIGINAL", "FULL_WIDTH"].map((width) => <option key={width} value={width}>{width.toLowerCase().replace("_", " ")}</option>)}
+              </select></label>
+              <label className={FIELD}>Alignment<select className={SELECT} value={block.alignment} onChange={(event) => onChange({ ...block, alignment: event.target.value as ImageBlock["alignment"] })}>
+                {["LEFT", "CENTER", "RIGHT"].map((alignment) => <option key={alignment}>{alignment}</option>)}
+              </select></label>
+              <label className={FIELD}><input type="checkbox" checked={block.textWrap} onChange={(event) => onChange({ ...block, textWrap: event.target.checked })}/> Wrap text around image</label>
+            </>}
+            {(block.type === "table" || block.type === "html" || block.type === "gallery") && <ExtendedStyleControls block={block} onChange={onChange}/>}
+          </div>
+        </details>
       )}
-
-      {"style" in block && block.type !== "divider" && (
-        <StyleControls value={block.style} onChange={(style) => onChange({ ...block, style })} />
-      )}
-      {!("style" in block) && block.type !== "image" && <ExtendedBlockFields block={block} onChange={onChange}/>}
     </Card>
   );
-}
+};
+
+export default EditorBlock;

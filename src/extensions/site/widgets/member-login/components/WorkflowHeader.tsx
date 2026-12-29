@@ -41,6 +41,7 @@ export default function WorkflowHeader({ theme, onToggleTheme, onSignOut, onSign
       <div className="flex min-w-0 flex-wrap items-center justify-start gap-2 sm:shrink-0 sm:justify-end">
         <button
           type="button"
+          title={menuOpen ? "Close workflow menu" : "Open workflow menu"}
           aria-expanded={menuOpen}
           aria-label={menuOpen ? "Close workflow menu" : "Open workflow menu"}
           onClick={() => setMenuOpen((open) => !open)}
@@ -52,6 +53,7 @@ export default function WorkflowHeader({ theme, onToggleTheme, onSignOut, onSign
           <button
             type="button"
             aria-label={themeButtonLabel}
+            title={themeButtonLabel}
             aria-pressed={theme === "light"}
             onClick={onToggleTheme}
             className={SECONDARY_BUTTON_CLASS}
@@ -60,6 +62,7 @@ export default function WorkflowHeader({ theme, onToggleTheme, onSignOut, onSign
           </button>
           <button
             type="button"
+            title="Sign out of Wix"
             onClick={() => void handleSignOut()}
             disabled={isSigningOut}
             className={SECONDARY_BUTTON_CLASS}

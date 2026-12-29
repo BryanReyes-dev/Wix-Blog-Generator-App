@@ -116,12 +116,16 @@ export default function BlogWorkflow({ identity, signOut }: Props) {
           ? [{ referenceId: reference.id, media: reference.articleMedia }]
           : [],
       );
+      const recordings = visualReferences.mediaReferences.flatMap((reference) =>
+        reference.recording ? [{ ...reference.recording, referenceId: reference.id }] : [],
+      );
       setResearchLinkResults(Array.isArray(result.researchLinkResults) ? result.researchLinkResults : []);
       setReview({
         article: result.article,
         sources,
         generatedBy: result.generatedBy.memberId,
         mediaAssets,
+        recordings,
       });
 
       const sourceMessage = sources.length

@@ -40,13 +40,14 @@ function validateUploadResponse(value: unknown): { fileId: string; uploadToken: 
  * Uploads the original image (not the compressed AI preview frame) to the
  * site's Wix Media Manager and waits until Wix confirms it is ready to embed.
  */
-export async function uploadOriginalImage(file: File): Promise<ArticleMedia> {
+export const uploadOriginalImage = async (file: File, onProgress?: (message: string) => void): Promise<ArticleMedia> => {
   if (!isImageMimeType(file.type)) throw new Error("Use a JPEG, PNG, WebP, or GIF image.");
   if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
     throw new Error("Original images must be 20 MB or smaller. Compress the file before uploading.");
   }
 
   const dimensions = await imageDimensions(file);
+  onProgress?.("Uploading image…");
   const uploadUrl = new URL("/api/workflow/media/upload", window.location.origin);
   uploadUrl.searchParams.set("fileName", file.name);
   const uploadResponse = await apiFetch(uploadUrl.pathname + uploadUrl.search, {
@@ -63,6 +64,7 @@ export async function uploadOriginalImage(file: File): Promise<ArticleMedia> {
   }
 
   const { fileId, uploadToken } = validateUploadResponse(uploadPayload);
+  onProgress?.("Processing image in Wix…");
   const query = new URLSearchParams({ fileId, uploadToken });
 
   for (let attempt = 0; attempt < 24; attempt += 1) {
@@ -101,4 +103,4 @@ export async function uploadOriginalImage(file: File): Promise<ArticleMedia> {
   }
 
   throw new Error("Wix is still processing this image. Remove it and try again in a moment.");
-}
+};

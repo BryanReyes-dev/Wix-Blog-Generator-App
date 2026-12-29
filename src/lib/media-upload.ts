@@ -14,6 +14,19 @@ type UploadDescriptor = {
   media?: { video?: string | { video?: string } };
 };
 
+const directUpload = (file: File, mimeType: string, url: string, onProgress: (percent: number) => void): Promise<Response> =>
+  new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    request.setRequestHeader("Content-Type", mimeType);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100));
+    };
+    request.onload = () => resolve(new Response(request.responseText, { status: request.status }));
+    request.onerror = () => reject(new Error("The media upload was interrupted."));
+    request.send(file);
+  });
+
 function encodeBase64(value: string): string {
   const bytes = new TextEncoder().encode(value);
   let binary = "";
@@ -44,7 +57,7 @@ async function parseDescriptor(response: Response): Promise<UploadDescriptor> {
   return descriptor;
 }
 
-async function tusUpload(file: File, mimeType: string, target: Extract<WixUploadTarget, { protocol: "tus" }>): Promise<UploadDescriptor> {
+const tusUpload = async (file: File, mimeType: string, target: Extract<WixUploadTarget, { protocol: "tus" }>, onProgress?: (percent: number) => void): Promise<UploadDescriptor> => {
   const metadata = [
     "filename " + encodeBase64(file.name),
     "contentType " + encodeBase64(mimeType),
@@ -111,23 +124,19 @@ async function tusUpload(file: File, mimeType: string, target: Extract<WixUpload
     }
 
     if (!patched) throw lastError ?? new Error("The media upload could not be resumed.");
+    onProgress?.(Math.round(offset / file.size * 100));
   }
 
   const finalizeUrl = target.uploadUrl.replace(/\/$/, "") + "/" + encodeURIComponent(target.uploadToken) +
     "?filename=" + encodeURIComponent(file.name);
   const finalized = await fetch(finalizeUrl, { method: "PUT" });
   return parseDescriptor(finalized);
-}
+};
 
-export async function uploadFileToWix(
-  file: File,
-  mimeType: string,
-  target: WixUploadTarget,
-  reference: { referenceId: string; kind: MediaKind; width?: number; height?: number; durationSeconds?: number },
-): Promise<UploadedMedia> {
+export const uploadFileToWix = async (file: File, mimeType: string, target: WixUploadTarget, reference: { referenceId: string; kind: MediaKind; width?: number; height?: number; durationSeconds?: number }, onProgress?: (percent: number) => void): Promise<UploadedMedia> => {
   const descriptor = target.protocol === "tus"
-    ? await tusUpload(file, mimeType, target)
-    : await parseDescriptor(await fetch(target.uploadUrl, {
+    ? await tusUpload(file, mimeType, target, onProgress)
+    : await parseDescriptor(onProgress ? await directUpload(file, mimeType, target.uploadUrl, onProgress) : await fetch(target.uploadUrl, {
         method: "PUT",
         headers: { "Content-Type": mimeType },
         body: file,
@@ -163,4 +172,4 @@ export async function uploadFileToWix(
     ...(videoMediaId ? { videoMediaId } : {}),
     ...(posterMatch?.[1] ? { videoThumbnailId: "media/" + posterMatch[1] } : {}),
   };
-}
+};
