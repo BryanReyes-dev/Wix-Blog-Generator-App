@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RicosViewerProps } from "@wix/ricos/viewer";
 import type { HTMLData } from "@wix/auto_sdk_blog_draft-posts";
 import type { RicosNode } from "../lib/article-document";
@@ -73,24 +73,11 @@ export const RicosPreview = ({ content, isMobile = false, navigation }: {
   }, []);
   const plugins = useMemo(() => {
     if (!viewer) return [];
-    const imageLayoutPlugin = {
-      type: "previewImageLayout", config: {}, nodeViewDecorators: [{
-        rule: (node: RicosNode) => node.type === "IMAGE",
-        decorate: ({ node, element }: { node: RicosNode; element?: ReactElement }) => {
-          if (!element) return <></>;
-          const container = node.imageData?.containerData as { width?: { custom?: string } } | undefined;
-          const width = Number(container?.width?.custom);
-          const maxWidth = Number.isFinite(width) && width > 0 ? width : undefined;
-          return <div className="ricos-preview-image" style={{ maxWidth }}>{element}</div>;
-        },
-      }],
-    };
-    const withImages = [...viewer.plugins, imageLayoutPlugin];
-    if (!navigation) return withImages as NonNullable<RicosViewerProps["plugins"]>;
+    if (!navigation) return viewer.plugins as NonNullable<RicosViewerProps["plugins"]>;
     const navigationPlugin = {
       type: "previewNavigation", config: {}, nodeViewDecorators: [{
         rule: () => true,
-        decorate: ({ node, element, isRoot }: { node: unknown; element?: ReactElement; isRoot: boolean }) => {
+        decorate: ({ node, element, isRoot }: { node: unknown; element?: React.ReactElement; isRoot: boolean }) => {
           const index = isRoot ? content.nodes.findIndex((candidate) => candidate.id === (node as RicosNode).id) : -1;
           const id = navigation.blockIds[index];
           if (!id || !element) return element ?? <></>;
@@ -103,7 +90,7 @@ export const RicosPreview = ({ content, isMobile = false, navigation }: {
         },
       }],
     };
-    return [...withImages, navigationPlugin] as NonNullable<RicosViewerProps["plugins"]>;
+    return [...viewer.plugins, navigationPlugin] as NonNullable<RicosViewerProps["plugins"]>;
   }, [viewer, navigation, content]);
   return <div data-ricos-preview="">{segments.map((segment) => {
     const first = segment.nodes[0]!;
