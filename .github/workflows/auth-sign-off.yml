@@ -3,6 +3,7 @@ name: Auth sign-off validation
 on:
   push:
     branches:
+      - main
       - test/auth-sign-off
       - debug/integrate-feature-branches
   pull_request:
@@ -20,6 +21,10 @@ on:
       - "postcss.config.cjs"
       - "astro.config.mjs"
       - "tests/**"
+      - "scripts/**"
+      - "vite.config.ts"
+      - "tsconfig.json"
+      - ".nvmrc"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/auth-sign-off.yml"

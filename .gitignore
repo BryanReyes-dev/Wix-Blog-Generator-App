@@ -158,3 +158,13 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Tracked root-level diagnostic output; keep generated logs out of future commits.
+auth-final.txt
+build-final.txt
+build-out.txt
+output.txt
+test-final.txt
+test-final2.txt
+test-output.txt
+tsc-out*.txt

@@ -13,15 +13,13 @@ Wix owns member authentication, app permissions, managed AI access, Media Manage
 - Wix custom-element registration is in `src/extensions.ts` and `src/extensions/site/widgets/member-login/`. The display name/tag are **Member Login** / `member-login`; the extension and preset IDs are retained.
 - The widget entry point `member-login.tsx` handles Wix member login, route selection, identity/approval checks, and mounting the React workflow.
 - `blog-workflow.tsx` composes the brief form, status, header, review experience, and workflow hooks.
-- `components/` contains the reusable brief form, research/media cards, header, status banner, access panel, field wrapper, and section heading. `components/ui/` holds the shadcn/ui foundation (`Button`, `Card`, `Input`, `Textarea`) used by `ArticleBriefForm`, `ResearchLinkCard`, `MediaReferenceCard`, and `EditorBlock` with responsive breakpoints spanning 300px–1280px.
-- `editor/` contains article review, block editor, block controls, appearance controls, preview, and editor icons. `EditorBlock` renders each block inside the `Card` primitive.
-- `hooks/useArticlePreferences.ts` manages per-member browser preferences and research-link state (streamlined around a single state reference and `serializePreferences`).
-- `hooks/useVisualReferences.ts` manages generation-page reference files and processing state (streamlined around `referencesRef`, `preparingCountRef`, and `commitReferences`).
-- `lib/` contains widget constants/styles, ID generation, preference storage, the authenticated API client, `cn`, and browser-side image/video frame extraction.
-- `src/lib/article-document.ts` defines and validates the shared structured article document, serializes it, and converts it to Wix Ricos nodes.
+- `components/` contains reusable brief form, research/media cards, header, status banner, access panel, field wrapper, and section heading. `components/ui/` holds the shadcn/ui foundation (`Button`, `Card`, `Input`, `Textarea`) used by the widget.
+- `editor/` contains article review, block editor, block controls, appearance controls, preview, and editor icons.
+- `hooks/` contains member preferences and visual-reference workflow state.
+- `src/lib/article-document.ts` defines and validates the structured article document, serializes it, and converts it to Wix Ricos nodes.
 - Protected generation and draft endpoints are under `src/pages/api/workflow/`; media upload/status endpoints are nested under `media/`.
 - Server-side authorization, Wix AI generation, research retrieval, media verification, and draft logic live under `src/lib/server/`.
-- The admin dashboard is registered independently of the member widget. Its `components/` folder contains the setup, summary, credits, and member-access React panels; `hooks/useAdminDashboard.ts` manages dashboard state/actions; `lib/admin-api.ts` wraps authenticated dashboard requests; and `types.ts` contains dashboard data contracts.
+- The admin dashboard is registered independently of the member widget. Its components, hooks, API client, and types are under the admin dashboard source tree.
 - The app-owned `WorkflowAccess` data collection is registered in `src/extensions/backend/data-collections/`.
 
 ## Media paths
@@ -29,7 +27,9 @@ Wix owns member authentication, app permissions, managed AI access, Media Manage
 There are two separate media paths:
 
 1. **AI visual references:** the generation form accepts supported images and videos. Images are converted into JPEG frames; videos are sampled into still frames. These derivatives provide visual context to Wix AI and are not automatically embedded in the article.
-2. **Original article images:** the editorial workspace uploads JPEG, PNG, WebP, and GIF originals to Wix Media Manager through server-authorized upload URLs. Each upload is limited to 10 MB. GIF originals remain GIF. The server checks readiness and validates each media reference before saving a draft.
+2. **Original article images:** the editorial workspace uploads JPEG, PNG, WebP, and GIF originals to Wix Media Manager through server-authorized upload URLs. Each original article image upload is limited to **20 MB** by the editor upload client. GIF originals remain GIF. The server checks readiness and validates each media reference before saving a draft.
+
+The separate `src/lib/media-file-types.ts` helper defines file-type metadata and per-kind limits for media/reference handling; do not treat those generic limits as the editor's original-image upload limit.
 
 ## Current limits and verification
 
