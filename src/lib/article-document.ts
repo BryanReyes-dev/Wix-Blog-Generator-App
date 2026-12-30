@@ -2,6 +2,7 @@ import type { MediaPlacement } from "./media-reference-types";
 import { parseExtendedBlock, extendedToRicos, type ExtendedBlock } from "./ricos-extended.ts";
 import { inlineRuns } from "./inline-decorations.ts";
 import type { GeneratedBlock, RecordingAsset } from "./generated-blocks.ts";
+import { fittedImageContainer } from "./ricos-image-layout.ts";
 
 export type TextAlignment = "LEFT" | "CENTER" | "RIGHT" | "JUSTIFY";
 export type ImageAlignment = "LEFT" | "CENTER" | "RIGHT";
@@ -585,11 +586,16 @@ export const articleDocumentToRichContent = (value: unknown, sources: CitationSo
         type: "IMAGE",
         ...(block.caption ? { nodes: [{ type: "CAPTION", nodes: [{ type: "TEXT", textData: { text: block.caption, decorations: [] } }] }] } : {}),
         imageData: {
-            image: { src: { id: block.media.id }, width: block.media.width, height: block.media.height },
-            altText: block.altText,
-            ...(block.link ? { link: { url: block.link, target: "BLANK", rel: { noreferrer: true } } } : {}),
-            containerData: { width: { size: block.width }, alignment: block.alignment, textWrap: block.textWrap },
-          },
+          image: { src: { id: block.media.id }, width: block.media.width, height: block.media.height },
+          altText: block.altText,
+          ...(block.link ? { link: { url: block.link, target: "BLANK", rel: { noreferrer: true } } } : {}),
+          containerData: fittedImageContainer(
+            { width: block.media.width, height: block.media.height },
+            block.width,
+            block.alignment,
+            block.textWrap,
+          ),
+        },
       });
       continue;
     }

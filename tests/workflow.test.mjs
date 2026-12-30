@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createWixDraftPayload } from '../src/lib/wix-draft-payload.ts';
+import { MAX_IMAGE_DISPLAY_HEIGHT } from '../src/lib/ricos-image-layout.ts';
 
 test('editor styling survives normalization and Ricos conversion', () => {
   const document = articleBodyToDocument('Example', () => 'styled');
@@ -34,23 +35,34 @@ test('image links and gallery layouts survive normalization and Ricos conversion
   assert.equal(nodes[1].galleryData.options.layout.type, 'MASONRY');
 });
 
-test('image containers use the block width and alignment in preview and payload', () => {
+test('image containers cap rendered height and preserve block layout in preview and payload', () => {
   const base = articleBodyToDocument('Example', () => 'base');
   const media = { id: 'photo', url: 'https://static.wixstatic.com/media/photo', name: 'photo.png',
-    mimeType: 'image/png', uploadToken: 'c30d6826-5de3-4ef6-8f4d-e7fa80c05358', width: 100, height: 80 };
-  for (const [alignment, width] of [['LEFT', 'SMALL'], ['CENTER', 'CONTENT'], ['RIGHT', 'ORIGINAL'], ['CENTER', 'FULL_WIDTH']]) {
+    mimeType: 'image/png', uploadToken: 'c30d6826-5de3-4ef6-8f4d-e7fa80c05358', width: 1600, height: 1200 };
+  const cases = [
+    ['LEFT', 'SMALL', true, 370],
+    ['CENTER', 'CONTENT', false, 693],
+    ['RIGHT', 'ORIGINAL', true, 693],
+    ['LEFT', 'FULL_WIDTH', false, 693],
+  ];
+
+  for (const [alignment, width, textWrap, expectedWidth] of cases) {
     const image = { id: 'image', type: 'image', media, altText: 'Photo', caption: 'Caption',
-      alignment, width, textWrap: false };
+      alignment, width, textWrap };
     const document = { ...base, blocks: [image] };
     const preview = articleDocumentToRichContent(document);
     const payload = createWixDraftPayload({
       title: 'Title', memberId: 'member', metaDescription: '', featured: false, hashtags: [], seoKeywords: [],
     }, articleDocumentToRichContent(document));
     const node = preview.nodes[0];
+    const container = node.imageData.containerData;
+    const cappedWidth = Number(container.width.custom);
+
     assert.deepEqual(node, payload.richContent.nodes[0]);
-    assert.deepEqual(node.imageData.containerData, {
-      width: { size: width }, alignment, textWrap: false,
-    });
+    assert.equal(container.width.custom, String(expectedWidth));
+    assert.equal(container.alignment, alignment);
+    assert.equal(container.textWrap, textWrap);
+    assert.ok(cappedWidth * media.height / media.width <= MAX_IMAGE_DISPLAY_HEIGHT);
     assert.equal(node.imageData.image.width, media.width);
     assert.equal(node.imageData.image.height, media.height);
   }
