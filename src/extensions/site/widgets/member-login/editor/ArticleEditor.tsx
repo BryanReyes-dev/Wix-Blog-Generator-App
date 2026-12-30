@@ -35,7 +35,7 @@ function emptyBlock(type: Exclude<NewBlockType, "image">): ArticleBlock {
   }
 }
 
-export default function ArticleEditor({ value, dispatch, onUploadImage, reportStatus, disabled = false }: Props) {
+export default function ArticleEditor({ value, dispatch, onUploadImage, reportStatus }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
 
