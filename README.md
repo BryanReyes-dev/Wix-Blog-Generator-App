@@ -1,30 +1,35 @@
 # Wix Blog Generator
 
-A Wix CLI and Astro app that helps approved site members research, generate, edit, preview, and save **unpublished Wix Blog drafts**. The site experience uses React and TypeScript; Wix provides member authentication, AI access, Media Manager storage, and Blog draft persistence.
+A Wix CLI and Astro app that helps approved site members research, generate, edit, preview articles inside the editorial workspace, and save **unpublished Wix Blog drafts**. The site experience uses React and TypeScript; Wix provides member authentication, AI access, Media Manager storage, and Blog draft persistence.
 
 Tutorial video: (https://youtu.be/4oeF9htDulM)
+
 
 ## What the app does
 
 1. A site member signs in through Wix.
-2. The app checks the member's signed Wix identity and looks up their approval in the app-owned `WorkflowAccess` collection.
-3. An approved member submits a topic, audience, tone, instructions, optional SEO keywords, research links, and original media.
-4. The server retrieves the supplied research pages and asks Wix AI to generate a structured article.
-5. Original files are uploaded in their original format to Wix Media Manager. Image and video preview frames can be prepared separately for AI visual context.
-6. The member edits the article and reviews source citations, media placements, layout, and SEO metadata.
-7. When the member chooses **Create unpublished draft**, the server validates the submission and creates a Wix Blog draft with `publish: false`.
+2. The app verifies the signed Wix identity and checks the member's approval in the app-owned `WorkflowAccess` collection.
+3. An approved member submits a topic, audience, tone, instructions, optional SEO keywords, research links, and optional image/video visual references.
+4. The member widget's `blog-workflow.tsx` sends the brief to `POST /api/workflow/generate`. The server rechecks identity and approval, retrieves supplied research pages, prepares visual-reference frames when supplied, and asks Wix AI for a structured article.
+5. The generated article and research sources are returned to the widget's `ArticleReview` workspace. Generation alone does not create a Wix Blog item.
+6. `ArticleEditor` edits the structured article document. Each block offers **Add block below**, which inserts the selected block type immediately after that block. When an image is selected, it is uploaded to Wix Media Manager first and then inserted at that recorded position.
+7. `ArticlePreview` renders a live desktop/mobile preview beside the editor. It converts the current document to Wix Ricos content and renders it inline through `RicosPreview` and the official `@wix/ricos/viewer`. There is no separate preview page or handoff in this workflow.
+8. When the member chooses **Create unpublished draft**, the editor sends the reviewed content to `POST /api/workflow/drafts`. The server validates the submission and creates a Wix Blog draft with `publish: false`.
 
-Generation alone does not create a Wix Blog item. The app does not publish or schedule posts automatically.
+Image blocks preserve the original Wix Media Manager asset dimensions. Their Ricos `imageData.containerData` carries the editor's selected width (`SMALL`, `CONTENT`, `ORIGINAL`, or `FULL_WIDTH`), alignment (`LEFT`, `CENTER`, or `RIGHT`), and text-wrapping setting. These layout settings are part of the rich-content payload, not CSS-only preview decoration.
+
+The app does not publish or schedule posts automatically.
+
 
 ## Source structure
 
-- `src/components/` contains shared React UI, organized by purpose (`blog`, `dashboard`, `member`, `dev`, and shared `ui`).
-- `src/extensions/` contains Wix extension registrations, site-widget code, dashboard code, and the app-owned data-collection schema.
-- `src/lib/client/` contains the shared authenticated app-API client.
-- `src/lib/hooks/` contains React hooks for member access and workflow state.
-- `src/lib/server/` contains server-only Wix integration, authorization, AI generation, research, and draft-submission logic.
-- `src/pages/api/` contains the app's HTTP API endpoints.
-- `src/pages/dev/` contains development-only UI preview routes.
+- `src/components/RicosPreview.tsx` wraps the official Wix Ricos viewer used by the inline editorial preview.
+- `src/components/dev/` contains mock UI preview components used by the preview test suite; these are not Astro pages or browser routes.
+- `src/extensions/site/widgets/member-login/` contains the member-facing Wix widget. `blog-workflow.tsx` coordinates the brief, generation request, and review state; `editor/` contains `ArticleReview`, `ArticleEditor`, and `ArticlePreview`; the widget's React hooks live under its own `hooks/` directory.
+- `src/extensions/dashboard/` contains the administrator dashboard extension and its panels, state hooks, and API client.
+- `src/extensions/backend/data-collections/` registers app-owned data collections, including `WorkflowAccess`.
+- `src/lib/` contains shared article-document validation and Ricos conversion, the authenticated client API layer, media helpers, and server-only helpers under `src/lib/server/`.
+- `src/pages/api/` contains the HTTP endpoints. The member workflow generation and draft-creation routes are `src/pages/api/workflow/generate.ts` and `src/pages/api/workflow/drafts.ts`.
 
 ## Authentication and API requests
 
@@ -44,22 +49,25 @@ Keep the Wix authenticated request pattern and enforce access on the server:
 
 Each Wix site installation has its own app data and approval records. Installing the app on another site does not require a new CORS entry, but the new site must be provisioned with the app-owned collection and its own approval records.
 
-## Local UI previews
 
-Run `npm run dev`, then open `/dev` on the local development app:
+## Development UI preview tests
 
-- `/dev/member-access` — mock sign-in, approved workflow, permission-denied, and unavailable states.
-- `/dev/blog-workflow` — complete workflow with mock article generation, editing, and mock draft saving.
-- `/dev/blog-brief` — the brief form in isolation.
-- `/dev/article-review` — the article editor and metadata in isolation.
+The repository does not define routable `/dev/*` pages under `src/pages/`. The mock preview components live in `src/components/dev/` and are rendered by `tests/dev-preview.test.ts`; they do not call live Wix generation or draft APIs and cannot create a real Wix Blog draft.
 
-The previews use `mode="mock"`. They do not call the live Wix generation or draft APIs and cannot create a real Wix Blog draft. Use the installed development site to validate live Wix authentication, permissions, AI access, media uploads, and Blog draft creation.
+Run the preview suite directly with:
+
+```bash
+npm run test:preview
+```
+
+It is also included in `npm test`. Use the installed Wix development site to validate live Wix authentication, permissions, AI access, media uploads, and Blog draft creation.
+
 
 ## Wix AI and environment variables
 
-Generation uses Wix's managed `@wix/ai` provider rather than a direct OpenAI API key. The optional server-side variable `WIX_AI_MODEL` selects the model and defaults to `gpt-5-mini` when unset. Use a model ID currently supported by Wix AI.
+Generation uses Wix's managed `@wix/ai` provider rather than a direct OpenAI API key. The optional server-side variable `WIX_AI_MODEL` selects the model; when it is unset, `src/pages/api/workflow/generate.ts` defaults to `gpt-4.1-mini`. Use a model ID currently supported by Wix AI.
 
-The `.env.example` file documents this optional setting. Configure the shared Wix project variable with the Wix CLI, then pull it for local development:
+Configure the shared Wix project variable with the Wix CLI, then pull it for local development:
 
 ```bash
 npx wix env set --key WIX_AI_MODEL --value gpt-5-mini
@@ -76,15 +84,16 @@ Configure and approve the required permissions in Wix Developer Center, includin
 - **Manage Media Manager** — `SCOPE.DC-MEDIA.MANAGE-MEDIAMANAGER`
 - **Read Media Manager** — `SCOPE.DC-MEDIA.READ-MEDIAMANAGER`
 - **Manage Your App** — `SCOPE.DC.MANAGE-YOUR-APP`
-- The member, data-collection, Wix Blog, and AI Credits permissions documented in `agents-files/WIX-PERMISSIONS.md`.
+- The member, data-collection, Wix Blog, and AI Credits permissions required by the app's current API and collection setup.
 
 Also add **Wix Blog** under **App Profile → App Audience → Required Wix products**, and install Wix Blog on each site that will use the app. The draft API verifies Blog installation before creating a post.
 
 Approval records live in the private app-owned `WorkflowAccess` collection. Its item permissions must remain `PRIVILEGED`. The collection must be provisioned for each app installation.
 
+
 ## Local development and validation
 
-Use the Node/npm versions declared by the repository toolchain configuration. From the project root:
+Use Node.js `24.22.1` from `.nvmrc` and npm `11.19.1` from `package.json`'s `devEngines` configuration. From the project root:
 
 ```bash
 npm ci
@@ -92,7 +101,7 @@ npx wix env pull
 npm run dev
 ```
 
-Open the development app's `/dev` route for isolated UI previews. To validate the application:
+To validate the application:
 
 ```bash
 npm run typecheck
@@ -100,7 +109,7 @@ npm test
 npm run build
 ```
 
-The test command runs the test runner, authorization, workflow, and UI-preview suites.
+The scripts map to `astro check`, the test-suite runner, and `wix build`, respectively. `npm test` runs the runner, authorization, workflow, and development-preview test suites. Run `npm run test:preview` to execute only the development-preview suite.
 
 ## Important behavior and limitations
 
