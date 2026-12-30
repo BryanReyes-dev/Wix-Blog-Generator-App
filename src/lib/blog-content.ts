@@ -465,7 +465,7 @@ function mediaRichNode(
     const imageNode: RichTextNode = {
       type: 'IMAGE',
       nodes: caption && placement?.layout !== 'split-left' && placement?.layout !== 'split-right' ? [{ type: 'CAPTION', nodes: [textNode(caption)] }] : [],
-      imageData: { containerData: fittedImageContainer(dimensions), image: { src: { id: asset.fileId }, ...dimensions }, altText },
+      imageData: { containerData: fittedImageContainer(dimensions, "CONTENT", "CENTER", false), image: { src: { id: asset.fileId }, ...dimensions }, altText },
     };
     if (placement?.layout === 'split-left' || placement?.layout === 'split-right') {
       const note = placement.layoutText?.trim() || caption;

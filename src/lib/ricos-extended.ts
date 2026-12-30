@@ -112,7 +112,7 @@ export const extendedToRicos = (block: ExtendedBlock, textParagraph: TextParagra
         return { type: "TABLE_CELL", tableCellData, nodes: [
           textParagraph(value.text, value.alignment),
           ...(image ? [{ type: "IMAGE", imageData: { image: { src: { id: image.mediaId }, width: image.width, height: image.height },
-            altText: image.altText, containerData: fittedImageContainer(image) } satisfies ImageData }] : []),
+            altText: image.altText, containerData: fittedImageContainer(image, "CONTENT", "CENTER", false) } satisfies ImageData }] : []),
         ] };
       }) })), tableData };
     }
