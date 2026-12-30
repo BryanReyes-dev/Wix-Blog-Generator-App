@@ -23,6 +23,7 @@ type Props = {
   onChange: (block: ArticleBlock) => void;
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
+  onAddBlock: (type: NewBlockType) => void;
 };
 
 const StyleControls = ({ value, onChange }: { value: BlockStyle; onChange: (style: BlockStyle) => void }) => {
@@ -89,8 +90,17 @@ function ImageFields({ block, onChange }: { block: ImageBlock; onChange: (next: 
   );
 }
 
-const EditorBlock = ({ block, index, total, onChange, onMove, onRemove }: Props) => {
+const EditorBlock = ({
+  block,
+  index,
+  total,
+  onChange,
+  onMove,
+  onRemove,
+  onAddBlock,
+}: Props) => {
   const [tableExpanded, setTableExpanded] = useState(false);
+  const [addType, setAddType] = useState<NewBlockType>("paragraph");
   const textRef = useRef<HTMLTextAreaElement>(null);
   const firstCell = block.type === "table" && block.rows[0]?.[0] !== undefined
     ? tableCell(block.rows[0][0]).text.replace(/\s+/g, " ").trim()
@@ -180,7 +190,7 @@ const EditorBlock = ({ block, index, total, onChange, onMove, onRemove }: Props)
               <ImageFields block={block} onChange={onChange}/>
               <label className={FIELD}>Image link<input type="url" className={SELECT} value={block.link ?? ""} onChange={(event) => onChange({ ...block, link: event.target.value })} placeholder="https://example.com"/></label>
               <label className={FIELD}>Image width<select className={SELECT} value={block.width} onChange={(event) => onChange({ ...block, width: event.target.value as ImageBlock["width"] })}>
-                {[["SMALL", "Small fit"], ["CONTENT", "Medium"], ["ORIGINAL", "Original"], ["FULL_WIDTH", "Full width"]].map(([width, label]) => <option key={width} value={width}>{label}</option>)}
+                {([["SMALL", "Small fit"], ["CONTENT", "Medium"], ["ORIGINAL", "Original"], ["FULL_WIDTH", "Full width"]] as const).map(([width, label]) => <option key={width} value={width}>{label}</option>)}
               </select></label>
               <label className={FIELD}>Alignment<select className={SELECT} value={block.alignment} onChange={(event) => onChange({ ...block, alignment: event.target.value as ImageBlock["alignment"] })}>
                 {["LEFT", "CENTER", "RIGHT"].map((alignment) => <option key={alignment}>{alignment}</option>)}
@@ -191,6 +201,43 @@ const EditorBlock = ({ block, index, total, onChange, onMove, onRemove }: Props)
           </div>
         </details>
       )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
+        <select
+          aria-label="Block type to add below"
+          className="min-h-9 min-w-0 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-raised)] px-2 text-sm text-[var(--text)] sm:flex-none"
+          value={addType}
+          onChange={(event) => setAddType(event.target.value as NewBlockType)}
+        >
+          <option value="paragraph">Paragraph</option>
+          <option value="heading">Heading</option>
+          <option value="list">Bullet list</option>
+          <option value="quote">Quote</option>
+          <option value="divider">Divider</option>
+          <option value="image">Image / GIF</option>
+          <option value="ordered">Numbered list</option>
+          <option value="spacer">Paragraph spacer</option>
+          <option value="button">Button</option>
+          <option value="faq">Expandable FAQ</option>
+          <option value="video">Video</option>
+          <option value="audio">Audio</option>
+          <option value="gallery">Gallery</option>
+          <option value="table">Table</option>
+          <option value="html">HTML embed</option>
+        </select>
+
+        <button
+          type="button"
+          onClick={() => {
+            onAddBlock(addType);
+            setAddType("paragraph");
+          }}
+          className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-[var(--accent-text)]"
+        >
+          <EditorIcon name="plus" size={16} />
+          <span>Add block below</span>
+        </button>
+      </div>
     </Card>
   );
 };
