@@ -14,36 +14,3 @@
   max-width: 100%;
   border: 0;
 }
-
-.ricos-preview-image {
-  width: 100%;
-  min-width: 0;
-  margin-inline: auto;
-  padding: 0;
-}
-
-/* Wix sizes its image frame with a ratio pseudo-element. The outer width is
-   derived from the image dimensions so that frame follows the visible image. */
-[data-ricos-preview] .ricos-preview-image figure {
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-}
-
-[data-ricos-preview] [data-hook="image-viewer-img"] {
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-  max-width: 100%;
-  max-height: 520px;
-  margin-inline: auto;
-}
-
-[data-ricos-preview] img {
-  max-width: 100%;
-  max-height: 520px;
-  height: auto !important;
-  object-fit: contain !important;
-}
