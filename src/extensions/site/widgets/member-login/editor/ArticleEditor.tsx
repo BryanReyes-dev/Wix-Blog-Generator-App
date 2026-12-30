@@ -3,7 +3,6 @@ import type { ArticleBlock, ArticleDocument, ArticleMedia, ImageBlock } from "..
 import type { ArticleDocumentAction } from "./article-document-reducer";
 import AppearancePanel from "./AppearancePanel";
 import EditorBlock from "./EditorBlock";
-import { EditorIcon } from "./EditorIcon";
 import type { ExtendedType } from "../../../../../lib/ricos-extended";
 import { newExtendedBlock } from "./ExtendedBlockFields";
 
@@ -15,7 +14,7 @@ type Props = {
   disabled?: boolean;
 };
 
-type NewBlockType = "heading" | "paragraph" | "list" | "quote" | "divider" | "image" | ExtendedType | "ordered";
+export type NewBlockType = "heading" | "paragraph" | "list" | "quote" | "divider" | "image" | ExtendedType | "ordered";
 
 function createId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
@@ -37,7 +36,6 @@ function emptyBlock(type: Exclude<NewBlockType, "image">): ArticleBlock {
 }
 
 export default function ArticleEditor({ value, dispatch, onUploadImage, reportStatus, disabled = false }: Props) {
-  const [newBlockType, setNewBlockType] = useState<NewBlockType>("paragraph");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
 
@@ -55,15 +53,6 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
 
   const moveBlock = (index: number, direction: -1 | 1) => {
     dispatch({ type: "move_block", from: index, to: index + direction });
-  };
-
-  const addBlock = () => {
-    if (newBlockType === "image") {
-      fileInputRef.current?.click();
-      return;
-    }
-    dispatch({ type: "add_block", block: emptyBlock(newBlockType) });
-    setNewBlockType("paragraph");
   };
 
   const addBlockBelow = (index: number, type: NewBlockType) => {
@@ -104,24 +93,7 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
   return (
     <div className="grid min-w-0 gap-4">
       <AppearancePanel value={value.appearance} onChange={(appearance) => dispatch({ type: "update_appearance", appearance })}/>
-      <div className="flex min-w-0 flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h3 className="m-0 text-base font-bold text-[var(--text)]">Article structure</h3>
-          <p className="mb-0 mt-1 text-xs text-[var(--text-soft)]">{value.blocks.length} blocks · edit, reorder, and style each section</p>
-        </div>
-        <div className="flex min-w-0 gap-2">
-          <label className="sr-only" htmlFor="article-add-block">Block type to add</label>
-          <select id="article-add-block" className="min-h-10 min-w-0 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-raised)] px-2 text-base text-[var(--text)] sm:flex-none" value={newBlockType} onChange={(event) => setNewBlockType(event.target.value as NewBlockType)} disabled={disabled || uploadingImage}>
-            <option value="paragraph">Paragraph</option><option value="heading">Heading</option><option value="list">Bullet list</option><option value="quote">Quote</option><option value="divider">Divider</option><option value="image">Image / GIF</option>
-            <option value="ordered">Numbered list</option><option value="spacer">Paragraph spacer</option><option value="button">Button</option><option value="faq">Expandable FAQ</option>
-            <option value="video">Video</option><option value="audio">Audio</option><option value="gallery">Gallery</option><option value="table">Table</option><option value="html">HTML embed</option>
-          </select>
-          <button type="button" title="Add selected block type" onClick={addBlock} disabled={disabled || uploadingImage} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-[var(--accent-text)] disabled:opacity-50">
-            <EditorIcon name="plus" size={16}/><span>{uploadingImage ? "Uploading…" : "Add block"}</span>
-          </button>
-          <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" className="sr-only" aria-label="Choose an image or GIF to insert" onChange={(event) => void handleImageFile(event)}/>
-        </div>
-      </div>
+      <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" className="sr-only" aria-label="Choose an image or GIF to insert" onChange={(event) => void handleImageFile(event)}/>
       <div className="grid min-w-0 gap-3">
         {value.blocks.map((block, index) => (
           <EditorBlock
