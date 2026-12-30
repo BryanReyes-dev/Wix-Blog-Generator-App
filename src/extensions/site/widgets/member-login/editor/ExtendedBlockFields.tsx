@@ -8,7 +8,7 @@ import BlockMediaField from "./BlockMediaField";
 export const newExtendedBlock = (type: ExtendedType, id: string): ExtendedBlock => {
   switch (type) {
     case "spacer": return { type, id };
-    case "button": return { type, id, text: "Shop now", url: "https://example.com", target: "BLANK" };
+    case "button": return { type, id, text: "Shop now", url: "https://example.com", target: "BLANK", alignment: "CENTER", textWrap: false };
     case "faq": return { type, id, items: [{ question: "Question", answer: "Answer" }], expandOnlyOne: false, initialExpandedItems: "NONE", direction: "LTR" };
     case "video": return { type, id, mediaId: "", duration: 0, thumbnailId: "", width: 1280, height: 720, autoPlay: false };
     case "audio": return { type, id, mediaId: "", name: "", authorName: "", disableDownload: false };
@@ -85,6 +85,10 @@ const ExtendedBlockFields = ({ block, onChange }: { block: ExtendedBlock; onChan
     {field("Button text", block.text, (text) => onChange({ ...block, text }))}
     {field("Link URL", block.url, (url) => onChange({ ...block, url }))}
     <label className="text-xs">Open link <select value={block.target} onChange={(e) => onChange({ ...block, target: e.target.value as "SELF" | "BLANK" })}><option value="SELF">Same tab</option><option value="BLANK">New tab</option></select></label>
+    <label className="text-xs">Alignment <select value={block.alignment ?? "CENTER"} onChange={(event) => onChange({ ...block, alignment: event.target.value as "LEFT" | "CENTER" | "RIGHT" })}>
+      {["LEFT", "CENTER", "RIGHT"].map((alignment) => <option key={alignment}>{alignment}</option>)}
+    </select></label>
+    {check("Wrap text around button", block.textWrap ?? false, (textWrap) => onChange({ ...block, textWrap }))}
   </div>;
   if (block.type === "faq") return <div className="grid gap-3">
     {block.items.map((item, index) => <div key={index} className="grid gap-2">

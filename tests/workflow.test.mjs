@@ -68,6 +68,45 @@ test('image containers cap rendered height and preserve block layout in preview 
   }
 });
 
+test('button alignment and text wrapping survive normalization, preview, and Wix draft payload', () => {
+  const base = articleBodyToDocument('Example', () => 'base');
+  const payloadMetadata = {
+    title: 'Title', memberId: 'member', metaDescription: '', featured: false, hashtags: [], seoKeywords: [],
+  };
+
+  for (const alignment of ['LEFT', 'CENTER', 'RIGHT']) {
+    for (const textWrap of [false, true]) {
+      const button = {
+        id: 'button', type: 'button', text: 'Shop', url: 'https://example.com', target: 'BLANK',
+        alignment, textWrap,
+      };
+      const normalized = parseArticleDocument({ ...base, blocks: [button] });
+      assert.equal(normalized.blocks[0].alignment, alignment);
+      assert.equal(normalized.blocks[0].textWrap, textWrap);
+
+      const preview = articleDocumentToRichContent(normalized);
+      const payload = createWixDraftPayload(payloadMetadata, preview);
+      const node = preview.nodes[0];
+
+      assert.equal(node.type, 'BUTTON');
+      assert.deepEqual(node.buttonData.containerData, {
+        width: { size: 'CONTENT' }, alignment, textWrap,
+      });
+      assert.deepEqual(payload.richContent.nodes[0], node);
+    }
+  }
+
+  const legacy = parseArticleDocument({
+    ...base,
+    blocks: [{ id: 'legacy-button', type: 'button', text: 'Shop', url: 'https://example.com', target: 'BLANK' }],
+  });
+  assert.equal(legacy.blocks[0].alignment, 'CENTER');
+  assert.equal(legacy.blocks[0].textWrap, false);
+  assert.deepEqual(articleDocumentToRichContent(legacy).nodes[0].buttonData.containerData, {
+    width: { size: 'CONTENT' }, alignment: 'CENTER', textWrap: false,
+  });
+});
+
 test('block colors and nested inline highlights produce Wix color decorations', () => {
   const document = articleBodyToDocument('Plain', () => 'colors');
   const block = document.blocks[0];

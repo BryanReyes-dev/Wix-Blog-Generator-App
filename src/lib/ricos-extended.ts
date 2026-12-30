@@ -20,7 +20,8 @@ export const tableCell = (value: string | TableCell): TableCell => typeof value 
 
 export const extendedBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("spacer") }),
-  z.object({ type: z.literal("button"), text: short, url: short, target: z.enum(["SELF", "BLANK"]) }),
+  z.object({ type: z.literal("button"), text: short, url: short, target: z.enum(["SELF", "BLANK"]),
+    alignment: z.enum(["LEFT", "CENTER", "RIGHT"]).optional(), textWrap: z.boolean().optional() }),
   z.object({ type: z.literal("faq"), items: z.array(z.object({ question: short, answer: z.string().max(5000) })).min(1).max(30), expandOnlyOne: z.boolean(),
     initialExpandedItems: z.enum(["NONE", "FIRST", "ALL"]).optional(), direction: z.enum(["LTR", "RTL"]).optional(), isQapageData: z.boolean().optional() }),
   z.object({ type: z.literal("video"), mediaId: short, duration: z.number().min(0), thumbnailId: short, width: dimension, height: dimension,
@@ -62,6 +63,9 @@ export const parseExtendedBlock = (value: unknown, id: string): ExtendedBlock | 
   if (block.type === "gallery" && block.items.some((item) => !item.mediaId.trim())) return null;
   if ((block.type === "audio" || block.type === "video") && !block.mediaId.trim()) return null;
   if (block.type === "table" && block.rows.some((row) => row.length !== block.rows[0]?.length)) return null;
+  if (block.type === "button") {
+    return { ...block, id, alignment: block.alignment ?? "CENTER", textWrap: block.textWrap ?? false };
+  }
   return { ...block, id };
 };
 
@@ -80,7 +84,8 @@ const borders = (colorValue?: string, width?: number): Pick<TableCellData, "bord
 export const extendedToRicos = (block: ExtendedBlock, textParagraph: TextParagraph = paragraph): Node => {
   switch (block.type) {
     case "spacer": return { type: "PARAGRAPH" };
-    case "button": return { type: "BUTTON", buttonData: { type: "LINK", text: block.text, link: { url: block.url, target: block.target }, containerData } satisfies ButtonData };
+    case "button": return { type: "BUTTON", buttonData: { type: "LINK", text: block.text, link: { url: block.url, target: block.target },
+      containerData: { ...containerData, alignment: block.alignment ?? "CENTER", textWrap: block.textWrap ?? false } } satisfies ButtonData };
     case "faq": {
       const collapsibleListData = { containerData, expandOnlyOne: block.expandOnlyOne, initialExpandedItems: block.initialExpandedItems ?? "NONE",
         direction: block.direction ?? "LTR", ...(block.isQapageData !== undefined ? { isQapageData: block.isQapageData } : {}) } satisfies CollapsibleListData;
