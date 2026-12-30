@@ -42,7 +42,7 @@ test('image containers use the block width and alignment in preview and payload'
     const image = { id: 'image', type: 'image', media, altText: 'Photo', caption: 'Caption',
       alignment, width, textWrap: false };
     const document = { ...base, blocks: [image] };
-    const preview = createPreviewContent(document, 'Title', '', []);
+    const preview = articleDocumentToRichContent(document);
     const payload = createWixDraftPayload({
       title: 'Title', memberId: 'member', metaDescription: '', featured: false, hashtags: [], seoKeywords: [],
     }, articleDocumentToRichContent(document));
@@ -184,7 +184,6 @@ import {
 } from '../src/lib/article-document.ts';
 import { applyVideoUpload, applyThumbnailUpload, applyGalleryUpload } from '../src/lib/ricos-extended.ts';
 import { normalizeGeneratedBlocks, validateGeneratedBlocks } from '../src/lib/generated-blocks.ts';
-import { createPreviewContent } from '../src/lib/preview-content.ts';
 import { htmlPreviewFrame } from '../src/lib/html-preview.ts';
 import { createSubmissionGate } from '../src/lib/server/draft-submissions.ts';
 import { AI_GENERATION_TIMEOUT_MS, AiProviderError, generateBlogArticle } from '../src/lib/server/generate-blog-article.ts';
@@ -1258,14 +1257,14 @@ test('generated HTML is discarded and native blocks are supplied instead', () =>
   assert.ok(articleDocumentToRichContent(document).nodes.every((node) => node.type !== 'HTML'));
 });
 
-test('video preview uses the uploaded URL while the Wix payload retains the media ID', () => {
+test('video rich content retains uploaded media IDs in the Wix payload', () => {
   let nextId = 0;
   const document = articleBodyToDocument('## Video\n\nWatch the clip.', () => String(++nextId));
   const video = applyVideoUpload({
     id: 'video', type: 'video', mediaId: '', duration: 0, thumbnailId: '', width: 1280, height: 720, autoPlay: true,
   }, { id: 'video/site/1080p/mp4/file.mp4', url: 'https://video.wixstatic.com/playable.mp4', name: 'clip.mp4', durationSeconds: 12 });
   document.blocks.push({ ...video, thumbnailId: 'media/poster', thumbnailUrl: 'https://static.wixstatic.com/media/poster' });
-  const preview = createPreviewContent(document, 'Video', '', []);
+  const preview = articleDocumentToRichContent(document);
   const payload = createWixDraftPayload({
     title: 'Video', memberId: 'member', metaDescription: '', featured: false, hashtags: [], seoKeywords: [],
   }, articleDocumentToRichContent(document));
@@ -1273,8 +1272,7 @@ test('video preview uses the uploaded URL while the Wix payload retains the medi
   assert.equal(node.videoData.video.src.id, video.mediaId);
   assert.equal(node.videoData.options.showControls, true);
   assert.equal(node.videoData.options.autoPlay, true);
-  assert.equal(preview.mediaUrls[video.mediaId], video.url);
-  assert.equal(preview.mediaUrls['media/poster'], 'https://static.wixstatic.com/media/poster');
+  assert.equal(node.videoData.thumbnail.src.id, 'media/poster');
   assert.deepEqual(payload.richContent.nodes.find((item) => item.type === 'VIDEO'), node);
   assert.equal(JSON.stringify(payload).includes('playable.mp4'), false);
 });
@@ -1283,7 +1281,7 @@ test('manually authored HTML nodes preserve markup for preview and draft payload
   const markup = '<div style="color: red">A &amp; B</div>';
   const document = articleBodyToDocument('Introduction.', () => 'intro');
   document.blocks.push({ id: 'html', type: 'html', source: 'HTML', content: markup, width: 600, height: 300 });
-  const preview = createPreviewContent(document, 'Garden', '', []);
+  const preview = articleDocumentToRichContent(document);
   const node = preview.nodes.find((item) => item.type === 'HTML');
   assert.equal(node.htmlData.html, markup);
   const payload = createWixDraftPayload({

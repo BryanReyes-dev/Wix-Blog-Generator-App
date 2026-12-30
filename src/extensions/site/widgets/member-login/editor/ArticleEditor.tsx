@@ -35,8 +35,9 @@ function emptyBlock(type: Exclude<NewBlockType, "image">): ArticleBlock {
   }
 }
 
-export default function ArticleEditor({ value, dispatch, onUploadImage, reportStatus }: Props) {
+export default function ArticleEditor({ value, dispatch, onUploadImage, reportStatus, disabled = false }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingImageIndex = useRef<number | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
 
   const updateBlock = (index: number, next: ArticleBlock) => {
@@ -57,6 +58,7 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
 
   const addBlockBelow = (index: number, type: NewBlockType) => {
     if (type === "image") {
+      pendingImageIndex.current = index + 1;
       fileInputRef.current?.click();
       return;
     }
@@ -64,6 +66,8 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
   };
 
   const handleImageFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const insertionIndex = pendingImageIndex.current;
+    pendingImageIndex.current = null;
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
@@ -81,7 +85,7 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
         width: "CONTENT",
         textWrap: false,
       };
-      dispatch({ type: "add_block", block: imageBlock });
+      dispatch({ type: "add_block", block: imageBlock, ...(insertionIndex === null ? {} : { index: insertionIndex }) });
       reportStatus("Image uploaded and ready. It has been added to the article.", "success");
     } catch (error) {
       reportStatus(error instanceof Error ? error.message : "The image could not be uploaded.", "error");
@@ -91,7 +95,7 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
   };
 
   return (
-    <div className="grid min-w-0 gap-4">
+    <fieldset disabled={disabled || uploadingImage} className="m-0 grid w-full min-w-0 gap-4 border-0 p-0">
       <AppearancePanel value={value.appearance} onChange={(appearance) => dispatch({ type: "update_appearance", appearance })}/>
       <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" className="sr-only" aria-label="Choose an image or GIF to insert" onChange={(event) => void handleImageFile(event)}/>
       <div className="grid min-w-0 gap-3">
@@ -111,6 +115,6 @@ export default function ArticleEditor({ value, dispatch, onUploadImage, reportSt
       <p className="m-0 text-xs leading-5 text-[var(--text-soft)]">
         Images and GIFs retain their original format. Add a paragraph spacer for vertical space.
       </p>
-    </div>
+    </fieldset>
   );
 }

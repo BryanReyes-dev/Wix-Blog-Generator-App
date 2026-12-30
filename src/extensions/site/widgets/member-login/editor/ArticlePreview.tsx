@@ -17,9 +17,12 @@ const ArticlePreview = ({ document, title, metaDescription, sources, device }: P
     try {
       const content = articleDocumentToRichContent(document, sources);
       const blockIds = document.blocks.flatMap((block) => {
-        const count = articleDocumentToRichContent({ ...document, blocks: [block] }, sources).nodes.length;
-        const contentIndex = "style" in block && block.type !== "divider" && block.style.paddingTop ? 1 : 0;
-        return Array.from({ length: count }, (_, index) => index === contentIndex ? block.id : null);
+        if (!("style" in block) || block.type === "divider") return [block.id];
+        return [
+          ...(block.style.paddingTop ? [null] : []),
+          block.id,
+          ...(block.style.paddingBottom ? [null] : []),
+        ];
       });
       return { content, blockIds };
     } catch (error: unknown) {

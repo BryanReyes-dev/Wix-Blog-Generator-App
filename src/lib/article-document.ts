@@ -60,24 +60,6 @@ export const applyImageUpload = (block: ImageBlock, media: ArticleMedia): ImageB
 
 export type ArticleBlock = HeadingBlock | ParagraphBlock | QuoteBlock | ListBlock | DividerBlock | ImageBlock | ExtendedBlock;
 export type ArticleDocument = { blocks: ArticleBlock[]; appearance: ArticleAppearance };
-export const articlePreviewMediaUrls = (document: ArticleDocument): Record<string, string> => {
-  const urls: Record<string, string> = {};
-  for (const block of document.blocks) {
-    if (block.type === "image") urls[block.media.id] = block.media.url;
-    if (block.type === "video" || block.type === "audio") {
-      if (block.mediaId && block.url) urls[block.mediaId] = block.url;
-      if (block.type === "video" && block.thumbnailId && block.thumbnailUrl) urls[block.thumbnailId] = block.thumbnailUrl;
-    }
-    if (block.type === "gallery") for (const item of block.items) {
-      if (item.mediaId && item.url) urls[item.mediaId] = item.url;
-    }
-    if (block.type === "table") for (const row of block.rows) for (const raw of row) {
-      const cell = typeof raw === "string" ? undefined : raw;
-      if (cell?.image?.mediaId && cell.image.url) urls[cell.image.mediaId] = cell.image.url;
-    }
-  }
-  return urls;
-};
 export type CitationSource = { id: string; title: string; url: string };
 export type RicosNode = {
   type: string;
