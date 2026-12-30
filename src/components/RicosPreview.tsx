@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import type { RicosViewerProps } from "@wix/ricos/viewer";
 import type { HTMLData } from "@wix/auto_sdk_blog_draft-posts";
 import type { RicosNode } from "../lib/article-document";
@@ -77,7 +77,7 @@ export const RicosPreview = ({ content, isMobile = false, navigation }: {
     const navigationPlugin = {
       type: "previewNavigation", config: {}, nodeViewDecorators: [{
         rule: () => true,
-        decorate: ({ node, element, isRoot }: { node: unknown; element?: React.ReactElement; isRoot: boolean }) => {
+        decorate: ({ node, element, isRoot }: { node: unknown; element?: ReactElement; isRoot: boolean }) => {
           const index = isRoot ? content.nodes.findIndex((candidate) => candidate.id === (node as RicosNode).id) : -1;
           const id = navigation.blockIds[index];
           if (!id || !element) return element ?? <></>;
